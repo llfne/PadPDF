@@ -1,0 +1,19 @@
+# 构建产物
+build/
+dist/
+*.dmg
+*.app/
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# macOS
+.DS_Store
+._*
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
