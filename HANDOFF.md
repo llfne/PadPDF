@@ -1,0 +1,159 @@
+# PadPDF 项目交接说明（Handoff Prompt）
+
+> 这份文档面向接手本项目的开发者或 AI。它记录了项目的目标、历史、架构、已修复的问题、当前状态和后续建议。读完这份文档，你应该能独立继续开发。
+
+---
+
+## 0. 一句话交接
+
+PadPDF 是一个 macOS 原生应用，用来调整 PDF 页面白边；核心特点是**只改页面框（CropBox / MediaBox），不重新渲染内容**，采用纯增量追加写回，因此原文件字节不变、内存占用与文件大小无关。当前版本 1.0.0，已开源并发布到 GitHub，代码在 `PadPDF-github/`，仓库 https://github.com/llfne/PadPDF ，Release https://github.com/llfne/PadPDF/releases/tag/v1.0.0 。项目从零开始、全部由 AI 在本机编写、构建、验证并推送。
+
+## 1. 项目目标与由来
+
+用户的需求演化路径：
+
+1. 最初想要一个像 GitHub 上 pdfCropMargins 那样能调整 PDF 白边、且不重新渲染的免费工具。
+2. 先在浏览器方案上做了 `pdfcrop-ui`（Python + PyMuPDF + 本地 HTML 服务），支持批量、绝对毫米边距、2 GB 大文件增量处理。
+3. 后来用户要求做成真正的 macOS 软件、打包 DMG、开源到 GitHub，并且不要 HTML。
+4. 于是从头用 SwiftUI + PDFKit 写了原生 App：PadPDF。
+5. 又根据 PDFPatcher（wmjordan/PDFPatcher）的功能思路，补了批量、统一页面尺寸等特性。
+6. 多轮迭代中修复了若干真实 bug（见第 5 节）。
+
+## 2. 当前交付物
+
+- **源码目录**：`PadPDF-github/`（唯一有效项目目录，已初始化 git，工作区干净）
+- **仓库**：https://github.com/llfne/PadPDF （main 分支，4 个提交）
+- **Release**：https://github.com/llfne/PadPDF/releases/tag/v1.0.0 （附件 PadPDF-1.0.0.dmg，1.09 MB）
+- **bundle id**：`com.llfne.padpdf`
+- **版本**：CFBundleShortVersionString = 1.0.0，CFBundleVersion = 1
+- **最低系统**：macOS 13.0，通用二进制（arm64 + x86_64）
+- **许可**：MIT，Copyright (c) 2026 llfne
+
+构建方式：
+
+```bash
+cd PadPDF-github
+bash scripts/build.sh
+# 产物：build/PadPDF.app、dist/PadPDF-1.0.0.dmg
+```
+
+只需要 macOS 13+ 和 Command Line Tools，`xcode-select --install` 即可；不需要 Xcode、Homebrew、Python 或任何第三方库。
+
+## 3. 架构
+
+项目分成两层，彼此解耦：
+
+### 3.1 PDF 引擎（纯 Foundation，无 UI 依赖）
+
+- `PDFObjects.swift`：PDF 对象模型（name / number / string / array / dict / ref）
+- `PDFLexer.swift`：词法分析器
+- `PDFParser.swift`：递归下降对象解析
+- `PDFSerialize.swift`：对象序列化
+- `PDFFile.swift`：xref 链、传统 xref 表、xref 流、`/Prev` 增量链读取
+- `PDFObjectsRead.swift`：间接对象、对象流（ObjStm）、流解码（Flate / ASCIIHex / ASCII85）、Predictor
+- `PDFPages.swift`：页面树遍历、继承的 MediaBox / CropBox
+- `PDFPageRotation.swift`：继承的 `/Rotate` 查找
+- `PDFPredictor.swift`：PNG / TIFF predictor 还原
+- `PageRotation.swift`：视觉方向 ↔ 未旋转方向映射（旋转页边距正确性的核心）
+- `PDFWriter.swift`：增量追加写入器（表面层）
+- `PDFWriterMargins.swift`：应用边距
+- `PDFWriterUnify.swift`：统一页面尺寸
+- `PDFWriterTail.swift`：xref 尾部写入（关键正确性点，见 5.4）
+- `CropSpec.swift`：边距模型（top / right / bottom / left，单位 pt）
+- `PDFWriteError.swift`：错误类型（加密文件拒绝等）
+
+### 3.2 UI 层（SwiftUI + PDFKit）
+
+- `PadPDFApp.swift`：App 入口、菜单、CLI 分流
+- `AppDelegate.swift`：Finder「打开方式」、Dock 拖入、命令行 `open -a` 的多文件事件
+- `CLI.swift`：`--info` / `--crop` 命令行接口
+- `ContentView.swift`：主导航、侧栏、文件勾选、全选、工具栏（导出当前 / 批量导出）
+- `EditorView.swift`：预览区 + 页码条 + 尺寸对照显示
+- `PDFPreview.swift`：PDFKit 视图 + 可拖动裁剪框叠层、连续滚动、自动取景
+- `InspectorPanel.swift`：边距输入、本页/全书内容、对称、归零、页面范围、统一尺寸
+- `DocumentStore.swift`：文件队列、批量选择、导出进度、设置持久化（内存态）
+- `BatchSheet.swift`：批量导出面板（文件列表、边距来源开关、进度、输出设置）
+- `PDFDoc.swift`：文档模型（页数、尺寸、勾选状态、加密标记）
+
+## 4. 核心实现原理
+
+写入器以只读 mmap 打开源文件，解析页面树和 xref 链；对每个改动页面，在文件末尾追加一个新对象，只包含新的 `MediaBox` 和 `CropBox`；然后追加一段 xref 和一个 trailer，`/Prev` 指向旧交叉引用偏移。阅读器沿链查找，新值覆盖旧值。内容流（文字、图片、字体）一个字节都不会重写。
+
+关键不变量：
+
+1. **CropBox 必须落在 MediaBox 内**。加白边时 MediaBox 随之增大。
+2. **未改动的对象必须沿用原 xref 里的偏移**，绝不能标为 free（见 5.4）。
+3. **边距是绝对毫米数**，不是比例。A4 和 B5 各加 100 mm，最终宽度不同。
+4. **旋转页的边距是视觉方向**，`/Rotate 90` 的“左边”是屏幕左边。
+5. **加密文件必须拒绝**，不能尝试改写。
+
+## 5. 开发过程中发现并修复的真实 bug（重要）
+
+这些 bug 都是实测撞出来的，接手者不要“优化回退”这些修复：
+
+### 5.1 旋转页方向全部错位
+用四边分别为红/绿/蓝/黄的测试 PDF 对 0/90/180/270 四种旋转 × 四条边做 16 项渲染测试，最初只有 4/16 通过。根因是视觉方向到未旋转坐标系的映射写反。修正 `PageRotation.swift` 后 16/16 通过。
+
+### 5.2 PDFKit 大文件内存爆炸
+实测 0.4 GB 文件 PDFKit 重写时峰值内存 815 MB，按比例 2 GB 会吃约 4 GB。因此大文件不能走 PDFKit，必须走自写增量写入器。
+
+### 5.3 统一尺寸会误删文件
+导出流程是“克隆 → 统一尺寸 → 应用边距”，三步写同一个文件。`unifySizes` 在 src 与 dst 相同时会先删除 dst，导致文件丢失。加了 `inPlace` 参数修复。
+
+### 5.4 xref 把未改动对象标 free，破坏页面树（最严重）
+一次批量测试中，三个文件里有一个只增加了 16.8 pt 而非 283.5 pt，PyMuPDF 报 “non-page object in page tree”。查原始字节发现，xref 中把未改动对象（包括 Pages 节点、Contents）标成了 free，等于声明它们不存在。修复方案：未改动对象必须沿用原 xref 的 in-use 偏移，对象中原本压缩在 ObjStm 里的条目跳过、让读取器沿用旧表。修复后 5 个真实 PDF 全量回归通过。
+
+### 5.5 加密文件静默产出坏文件
+之前对有密码的 PDF 返回“改动 0 页”，但仍生成输出文件。`PDFFile.isEncrypted()` 检测 `/Encrypt` 后直接抛 `PDFWriteError.encrypted`，CLI 和 GUI 都会给出明确提示。
+
+### 5.6 多文件 open -a 只载入第一个
+系统可能连续多次回调 `application(_:openFiles:)`，原来每次直接派发导致互相覆盖。改为先把 URL 累积起来，下一轮 RunLoop 统一提交；store 未就绪时延迟重试。
+
+### 5.7 批量导出不继承第一个文件的边距
+用户明确要求“相对修改模式”：第一个文件右边加 10 cm，所有文件都右边加 10 cm。加了 `syncMarginsFromCurrent` 开关（默认开启），导出时所有目标文件使用当前文件的 spec。
+
+### 5.8 预览不表现白边变化
+原来 `autoScales = true` 只跟窗口缩放、不画新增白边、框跑出可视区。改为按“页面 + 边距”并集自动取景，新增白边画成白色纸张、原页面用虚线标出、裁掉部分压暗。
+
+## 6. 验证记录
+
+- 旋转矩阵：4 种旋转 × 4 条边 = 16/16 通过（渲染像素比对）
+- 批量相对模式：3 个不同尺寸文件，当前文件右 +100 mm，三个文件都精确 +283.5 pt
+- 5 个真实 PDF（12 / 337 / 22 / 7 / 21 页）四边各 +10 mm：页数不变、尺寸 +56.7 pt、`CropBox` 越界 0、pypdf strict 可解析、文字逐字一致
+- 1.5 GB 合成 PDF：0.04 s、峰值内存 6 MB
+- 干净环境测试：`env -i`、隔离 HOME、PATH 仅 `/usr/bin:/bin`，GUI 启动与 CLI 导出均正常
+- 每次发布前 `bash scripts/build.sh` 全量重建，产出 universal 二进制
+
+## 7. 已知限制与后续建议
+
+- 未做 Apple notarization：ad-hoc 签名，别人首次打开会看到 Gatekeeper 警告。README 已写解决办法。彻底解决需购买 Apple 开发者账号（$99/年）并做公证。
+- CI workflow 已移除：因为所用 token 缺少 workflow scope。若需要 Actions 自动构建，重新加 `.github/workflows/build.yml` 并用带 workflow 权限的 token。
+- `PUSH.md` 仍是历史推送说明，内容可能过时（例如仍提到已移除的 CI）；接手者可更新或删除。
+- 尚未建立自动化测试套件；目前靠 CLI + Python 脚本人工验证。建议后续补上 XCTest。
+- 应用设置（边距、范围等）只存在内存中，重启后不保留。
+
+## 8. Git 状态
+
+- 仓库：https://github.com/llfne/PadPDF
+- 分支：main，与 origin/main 同步
+- 提交：
+  - `094ef51` Remove CI workflow (requires workflow scope on the token)
+  - `8c4630b` Rewrite README with feature walkthrough and clean screenshot
+  - `3664b12` Add push guide
+  - `9458774` Initial commit: PadPDF 1.0.0
+- tag：v1.0.0
+- `.gitignore` 排除 build/、dist/、*.dmg、.DS_Store
+- GitHub 凭证：classic PAT 存于 `~/.git-credentials`（权限 600），有效期至 2027-01-01，权限 repo
+
+## 9. 清理状态
+
+- 旧副本 `padpdf/` 已删除，唯一项目目录为 `PadPDF-github/`
+- 浏览器版 `pdfcrop-ui`（`bin/pdfcrop`、`bin/pdfcrop-ui`、`tools/pdfcrop-ui/`、`.venv-pdfcrop/`）是上一阶段产物，与 PadPDF 无关；是否保留由用户决定
+- 临时测试文件、构建产物已清理；仓库工作区干净
+
+## 10. 接手后第一件事
+
+1. `cd PadPDF-github && bash scripts/build.sh`，确认能构建。
+2. 打开 `build/PadPDF.app`，拖入一个 PDF，确认界面与裁剪框正常。
+3. 如果要改引擎，先读第 4、5 节的不变量和 bug 记录，避免踩回同样的坑。
+4. 如果要发新版：更新 `scripts/build.sh` 和 `Info.plist` 里的版本号 → 构建 → 打 tag → 用带 workflow 权限的 token 上传 Release 资产。
