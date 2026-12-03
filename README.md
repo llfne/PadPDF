@@ -96,6 +96,15 @@ xcodebuild -project PadPDFMobile.xcodeproj -scheme PadPDF \
 「我的 iPhone / 我的 iPad → PadPDF」里，可直接拖入、原位打开；导出一律生成
 `原名_cropped.pdf` 副本，不覆盖原件。细节见 [SourcesIOS/README.md](SourcesIOS/README.md)。
 
+也可以打未签名 IPA：
+
+```bash
+bash scripts/build-ipa.sh    # 产物 dist/PadPDF-1.1-unsigned.ipa
+```
+
+> iOS 强制要求应用签名，**未签名 IPA 不能直接安装**，必须用 Sideloadly / AltStore
+> 等工具注入自己的证书。本项目没有上架 App Store，也没有付费开发者账号。
+
 ## 从源码构建（macOS）
 
 只需要 macOS 13+ 和命令行工具（`xcode-select --install`），**不需要 Xcode**。

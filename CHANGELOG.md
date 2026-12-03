@@ -27,6 +27,9 @@
   已在 iPad Pro 13-inch 模拟器（iPadOS 27.2）上实际跑通：载入 → 调边距 → 导出，
   导出件 `CropBox` 正确收缩到内容边界。
 - 修掉预览上下颠倒的 bug（UIKit 与 PDF 坐标系的 y 轴方向相反，缺一次 CTM 翻转）。
+- 新增 `scripts/build-ipa.sh`：打未签名 IPA（`CODE_SIGNING_ALLOWED=NO` + Payload 打包），
+  产物 arm64 设备二进制、`platform IOS`、`minos 16.0`。未签名包需自行注入证书，
+  发布页同时提供 `PadPDF-1.1-unsigned.ipa` 与 `PadPDF-1.1.dmg`。
 
 ### 构建与文档
 

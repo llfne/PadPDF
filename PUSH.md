@@ -84,3 +84,5 @@ git tag v1.1 && git push origin v1.1
 - 附件：`PadPDF-1.1.dmg`（1,142,266 字节）
 - 注意：DMG 必须在**正常终端**里生成。受限沙箱里 `hdiutil` 无法创建 APFS 镜像，
   报错是误导性的「目录非空」；`scripts/build.sh` 已把这个原因打印出来。
+- 附件二：`PadPDF-1.1-unsigned.ipa`（231,696 字节），由 `scripts/build-ipa.sh` 生成。
+  未签名，需用户自行注入证书；不含 `embedded.mobileprovision`。
