@@ -214,17 +214,21 @@ bash scripts/build.sh
    但目前只有 `EditorScreen` 用到 status 文案——如果以后要加全局进度条，记得
    把 `IOSDocumentStore` 提升到根视图注入。
 
-## 8. Git 状态
+## 8. Git 状态（截至 1.1 发布）
 
 - 仓库：https://github.com/llfne/PadPDF
 - 分支：main，与 origin/main 同步
-- 提交：
+- 提交（最新在前）：
+  - `5617b67` Release 1.1: iOS/iPadOS support and xref writer cleanup ← 当前 HEAD
+  - `d693fbc` Add comprehensive handoff document for future maintainers
   - `094ef51` Remove CI workflow (requires workflow scope on the token)
   - `8c4630b` Rewrite README with feature walkthrough and clean screenshot
   - `3664b12` Add push guide
   - `9458774` Initial commit: PadPDF 1.0.0
-- tag：v1.0.0
-- `.gitignore` 排除 build/、dist/、*.dmg、.DS_Store
+- tag：v1.0.0、v1.1（均已推送）
+- Release：https://github.com/llfne/PadPDF/releases/tag/v1.1
+  附件 `PadPDF-1.1.dmg` 1,142,266 字节，已验证可下载（HTTP 200）
+- `.gitignore` 排除 build/、dist/、*.dmg、*.app/、DerivedData/、.xcbuild/、.tmpdir/
 - GitHub 凭证：classic PAT 存于 `~/.git-credentials`（权限 600），有效期至 2027-01-01，权限 repo
 
 ## 9. 清理状态

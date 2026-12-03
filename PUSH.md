@@ -75,4 +75,12 @@ git tag v1.1 && git push origin v1.1
 - [x] `scripts/build.sh` 权限为 755，可直接执行
 - [x] `build/`、`dist/`、`*.dmg` 已由 .gitignore 排除
 - [x] 无调试代码残留
-- [x] 已推送到 main（v1.0.0 已发布，v1.1 待发布）
+- [x] 已推送到 main（v1.0.0、v1.1 均已发布）
+
+## 六、1.1 发布记录
+
+- tag：`v1.1`（commit `5617b67`）
+- Release：https://github.com/llfne/PadPDF/releases/tag/v1.1
+- 附件：`PadPDF-1.1.dmg`（1,142,266 字节）
+- 注意：DMG 必须在**正常终端**里生成。受限沙箱里 `hdiutil` 无法创建 APFS 镜像，
+  报错是误导性的「目录非空」；`scripts/build.sh` 已把这个原因打印出来。
