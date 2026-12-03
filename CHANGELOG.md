@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.1
+
+### 修复
+
+- **xref 尾部写入统一到一处实现**。此前 `writeIncremental`（命令行）自带一份
+  xref 写入逻辑，与 `applyMargins` / `unifySizes` 用的 `writeTail` 是两套代码，
+  空洞处理方式不一致，属于维护风险。现在三条写入路径共用
+  `PDFWriterTail.writeTail`。
+- 清掉 `writeIncremental` 里只赋值不读取的死变量。
+- `PDFWriterTail` 补上「旧 xref 里也没有该对象号」的分支：跳过该号而不是静默落下，
+  避免编号空洞导致子段头与条目数不符。
+
+### 新增：iOS / iPadOS 版（已编译通过）
+
+- 新增 `SourcesIOS/`：iOS 专用界面（文档列表、编辑器、单页预览、导出）。
+- 新增 `PadPDFMobile.xcodeproj`：单 target，iOS 16.0，iPhone + iPad 通用。
+- 新增 `Resources/Info-iOS.plist`：开启 `UIFileSharingEnabled` 与
+  `LSSupportsOpeningDocumentsInPlace`，Documents 目录进入「文件」App，支持原位打开。
+- 新增 `scripts/gen-ios-assets.py`：从 `AppIcon.icns` 生成 1024×1024 iOS 图标。
+- 引擎层零改动复用：把 `PDFPage.inkBounds()` 从 `InspectorPanel.swift` 抽到
+  `PDFPageInk.swift`，让 macOS 与 iOS 共用同一份取墨迹实现；
+  `PDFDoc.swift` 去掉 `import AppKit` 后成为跨平台文件。
+- 已在 Xcode 27.2 / iOS 27.2 SDK 上编译通过：模拟器 Debug 与真机 Release 均
+  `BUILD SUCCEEDED`，产物 `MinimumOSVersion = 16.0`、`UIDeviceFamily = [1,2]`。
+  已在 iPad Pro 13-inch 模拟器（iPadOS 27.2）上实际跑通：载入 → 调边距 → 导出，
+  导出件 `CropBox` 正确收缩到内容边界。
+- 修掉预览上下颠倒的 bug（UIKit 与 PDF 坐标系的 y 轴方向相反，缺一次 CTM 翻转）。
+
+### 构建与文档
+
+- 版本号改为单一来源：`scripts/build.sh` 直接读 `Resources/Info.plist`，
+  不再需要两处手改。
+- `README.md` 的实现思路清单补上遗漏的 `PDFResolve.swift`。
+- `PUSH.md` 删除已移除的 GitHub Actions 章节与陈旧路径与打勾状态。
+
 ## 1.0.0
 
 First public release.

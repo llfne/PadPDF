@@ -6,7 +6,7 @@
 
 ## 0. 一句话交接
 
-PadPDF 是一个 macOS 原生应用，用来调整 PDF 页面白边；核心特点是**只改页面框（CropBox / MediaBox），不重新渲染内容**，采用纯增量追加写回，因此原文件字节不变、内存占用与文件大小无关。当前版本 1.0.0，已开源并发布到 GitHub，代码在 `PadPDF-github/`，仓库 https://github.com/llfne/PadPDF ，Release https://github.com/llfne/PadPDF/releases/tag/v1.0.0 。项目从零开始、全部由 AI 在本机编写、构建、验证并推送。
+PadPDF 是一个 macOS 原生应用，用来调整 PDF 页面白边；核心特点是**只改页面框（CropBox / MediaBox），不重新渲染内容**，采用纯增量追加写回，因此原文件字节不变、内存占用与文件大小无关。当前版本 1.1，已开源并发布到 GitHub，代码在 `PadPDF-github/`，仓库 https://github.com/llfne/PadPDF ，Release https://github.com/llfne/PadPDF/releases/tag/v1.0.0 。项目从零开始、全部由 AI 在本机编写、构建、验证并推送。
 
 ## 1. 项目目标与由来
 
@@ -25,7 +25,8 @@ PadPDF 是一个 macOS 原生应用，用来调整 PDF 页面白边；核心特�
 - **仓库**：https://github.com/llfne/PadPDF （main 分支，4 个提交）
 - **Release**：https://github.com/llfne/PadPDF/releases/tag/v1.0.0 （附件 PadPDF-1.0.0.dmg，1.09 MB）
 - **bundle id**：`com.llfne.padpdf`
-- **版本**：CFBundleShortVersionString = 1.0.0，CFBundleVersion = 1
+- **版本**：CFBundleShortVersionString = 1.1，CFBundleVersion = 2
+  （版本号唯一来源是 `Resources/Info.plist`，`scripts/build.sh` 从那里读取，别再手改脚本）
 - **最低系统**：macOS 13.0，通用二进制（arm64 + x86_64）
 - **许可**：MIT，Copyright (c) 2026 llfne
 
@@ -124,13 +125,94 @@ bash scripts/build.sh
 - 干净环境测试：`env -i`、隔离 HOME、PATH 仅 `/usr/bin:/bin`，GUI 启动与 CLI 导出均正常
 - 每次发布前 `bash scripts/build.sh` 全量重建，产出 universal 二进制
 
+### 1.1 追加的回归（2026-12）
+
+- 把 xref 尾部逻辑合并成单一实现后，用一份手工构造的 3 页传统 xref PDF 做往返：
+  四边各 +10 mm → 3 页全部从 595.3×841.9 变为 652.0×898.6 pt（+56.7 pt，与既有记录一致），
+  负向裁剪 -5 mm 同样按预期收缩。
+- 用自写的严格 xref 校验脚本逐条核对：每条 in-use 条目的偏移处确实是「N G obj」、
+  `/Prev` 链可回溯到原始文件、无孤立条目。输出通过。
+- 该脚本是临时工具，未入库；若后续要建 XCTest，可以直接把它翻译成单元测试。
+
 ## 7. 已知限制与后续建议
 
 - 未做 Apple notarization：ad-hoc 签名，别人首次打开会看到 Gatekeeper 警告。README 已写解决办法。彻底解决需购买 Apple 开发者账号（$99/年）并做公证。
 - CI workflow 已移除：因为所用 token 缺少 workflow scope。若需要 Actions 自动构建，重新加 `.github/workflows/build.yml` 并用带 workflow 权限的 token。
-- `PUSH.md` 仍是历史推送说明，内容可能过时（例如仍提到已移除的 CI）；接手者可更新或删除。
+- `PUSH.md` 已在 1.1 更新，删除了已移除的 CI 章节。
+- `dist/` 与 `build/` 不入库，发布包需要本地重新构建。
 - 尚未建立自动化测试套件；目前靠 CLI + Python 脚本人工验证。建议后续补上 XCTest。
 - 应用设置（边距、范围等）只存在内存中，重启后不保留。
+
+## 7.5 iOS / iPadOS 版（1.1 新增，已编译通过）
+
+### 现状
+
+源码、工程、配置齐备，**已在 Xcode 27.2 / iOS 27.2 SDK 上编译通过**：
+
+- 模拟器（Debug）：`BUILD SUCCEEDED`，产物为 x86_64 + arm64 胖二进制。
+- 真机（Release）：`BUILD SUCCEEDED`。
+- 产物 Info.plist 核对通过：`MinimumOSVersion = 16.0`、`UIFileSharingEnabled = true`、
+  `LSSupportsOpeningDocumentsInPlace = true`、`UIDeviceFamily = [1, 2]`（iPhone + iPad）。
+
+**已在 iPad 模拟器（iPad Pro 13-inch M5 / iPadOS 27.2）上实际跑通**：
+
+1. 启动 → 空状态正常显示。
+2. 载入 3 页 A4 PDF → 列表显示「3 页 · 210.0 × 297.0 mm」，页面尺寸换算正确。
+3. 进入编辑器 → 预览正常、翻页条正常、右侧边距面板布局正常（iPad 分栏）。
+4. 点「本页内容」→ 自动算出 上 -40.6 / 右 -79.8 / 下 -139.4 / 左 -21.2 mm，预览实时更新。
+5. 点「导出」→ 分享面板弹出，生成 `sample_cropped.pdf`。
+6. 用命令行读回导出文件：3 页，`CropBox` 由 `0,0,595.3,841.9`
+   收缩为 `60,395,369.1,726.7`——正是墨迹边界，说明取内容与写页面框这条路是通的。
+
+### 模拟器阶段抓到并修掉的真 bug
+
+**预览上下颠倒**。`PDFPagePreview` 把 PDFKit 的内容直接画进 UIKit 视图，
+而 UIKit 原点在左上、y 向下，PDF 原点在左下、y 向上，导致整页倒置
+（第一次截图里文字是镜像翻转的）。修法：在 CTM 里先做
+`translateBy(0, height)` + `scaleBy(1, -1)` 翻转，之后统一按 PDF 空间思考；
+「裁掉部分压暗」的上下两条也要按 y 向上的语义重排（`cutAbove`/`cutBelow`）。
+**这个问题只靠编译和语法检查永远发现不了，必须真的把界面跑起来看。**
+
+### 本机独有的构建限制（换机器不会遇到）
+
+1. 写代码这台机器的命令行环境禁止 `sandbox-exec`，而 Swift 宏（`@State` 等）要靠
+   `swift-plugin-server` + sandbox 启动。表现为诡异的
+   `external macro implementation type 'SwiftUIMacros.StateMacro' could not be found`。
+   绕过办法是加 `OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox'`。
+   **这个开关没有写进工程**——工程文件的 `OTHER_SWIFT_FLAGS` 保持默认，
+   正常机器上不需要它。只有命令行构建受限环境时才加。
+2. `~/Library/Developer/Xcode/DerivedData` 不可写，需要
+   `-derivedDataPath ./.xcbuild`（已在 `.gitignore` 里）。
+3. 模块缓存也要显式指向工程内：
+   `CLANG_MODULE_CACHE_PATH` / `SWIFT_MODULECACHE_PATH` 指向 `./.tmpdir`。
+
+### 结构
+
+- `SourcesIOS/`：`PadPDFIOSApp.swift`（入口 + 文档列表）、`IOSDocumentStore.swift`
+  （Documents 队列、导入、导出）、`EditorScreen.swift`（编辑器）、
+  `PDFPagePreview.swift`（单页 Core Graphics 预览，不用 PDFView）、
+  `IOSExportOptions.swift`。
+- `Sources/` 里 19 个文件参与 iOS 编译，全部只依赖 Foundation / PDFKit。
+  macOS 的 AppKit 界面文件一律不加入 iOS target。
+- 注意：为了让两边各有 `@main` 入口又不同名，iOS 入口叫 `PadPDFIOSApp.swift`
+  （macOS 的叫 `PadPDFApp.swift`）。改名时记得同步改 pbxproj。
+
+### 已验证的引擎行为（iOS 编译链下）
+
+用同一批共用源码在 iOS SDK 下编译并做了往返测试：2 页 PDF、四边各 +72 pt，
+输出仍是 2 页、`CropBox` 由 `0,0,595,842` 变为 `-72,-72,667,914`；
+「先 clone 再就地 applyMargins」这条 iOS 导出路径也通过（改动 1 页，页面树完好）。
+
+### 待办
+
+1. 装 iOS Simulator runtime（Xcode → Settings → Components），跑一遍
+   导入 → 调边距 → 导出 → 确认副本出现在 Documents。
+2. 真机验证「文件」App 里能拖入、能原位打开。
+3. 叠层拖拽裁剪框（macOS 版有，iOS 版目前只有数值输入）尚未实现。
+4. 批量导出（多选）尚未实现，目前一次一个文件。
+5. `SourcesIOS/EditorScreen.swift` 里的 `Store` 是 `@EnvironmentObject`，
+   但目前只有 `EditorScreen` 用到 status 文案——如果以后要加全局进度条，记得
+   把 `IOSDocumentStore` 提升到根视图注入。
 
 ## 8. Git 状态
 

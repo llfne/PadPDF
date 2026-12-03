@@ -1,0 +1,325 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		BF00 = {isa = PBXBuildFile; fileRef = FR00; };
+		BF01 = {isa = PBXBuildFile; fileRef = FR01; };
+		BF02 = {isa = PBXBuildFile; fileRef = FR02; };
+		BF03 = {isa = PBXBuildFile; fileRef = FR03; };
+		BF04 = {isa = PBXBuildFile; fileRef = FR04; };
+		BF05 = {isa = PBXBuildFile; fileRef = FR05; };
+		BF06 = {isa = PBXBuildFile; fileRef = FR06; };
+		BF07 = {isa = PBXBuildFile; fileRef = FR07; };
+		BF08 = {isa = PBXBuildFile; fileRef = FR08; };
+		BF09 = {isa = PBXBuildFile; fileRef = FR09; };
+		BF10 = {isa = PBXBuildFile; fileRef = FR10; };
+		BF11 = {isa = PBXBuildFile; fileRef = FR11; };
+		BF12 = {isa = PBXBuildFile; fileRef = FR12; };
+		BF13 = {isa = PBXBuildFile; fileRef = FR13; };
+		BF14 = {isa = PBXBuildFile; fileRef = FR14; };
+		BF15 = {isa = PBXBuildFile; fileRef = FR15; };
+		BF16 = {isa = PBXBuildFile; fileRef = FR16; };
+		BF17 = {isa = PBXBuildFile; fileRef = FR17; };
+		BF18 = {isa = PBXBuildFile; fileRef = FR18; };
+		IB00 = {isa = PBXBuildFile; fileRef = IF00; };
+		IB01 = {isa = PBXBuildFile; fileRef = IF01; };
+		IB02 = {isa = PBXBuildFile; fileRef = IF02; };
+		IB03 = {isa = PBXBuildFile; fileRef = IF03; };
+		IB04 = {isa = PBXBuildFile; fileRef = IF04; };
+		BFASSETS = {isa = PBXBuildFile; fileRef = RESASSETS; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		FR00 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFObjects.swift; sourceTree = "<group>"; };
+		FR01 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFLexer.swift; sourceTree = "<group>"; };
+		FR02 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFParser.swift; sourceTree = "<group>"; };
+		FR03 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFSerialize.swift; sourceTree = "<group>"; };
+		FR04 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFFile.swift; sourceTree = "<group>"; };
+		FR05 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFObjectsRead.swift; sourceTree = "<group>"; };
+		FR06 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFResolve.swift; sourceTree = "<group>"; };
+		FR07 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFPages.swift; sourceTree = "<group>"; };
+		FR08 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFPageRotation.swift; sourceTree = "<group>"; };
+		FR09 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFPredictor.swift; sourceTree = "<group>"; };
+		FR10 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageRotation.swift; sourceTree = "<group>"; };
+		FR11 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CropSpec.swift; sourceTree = "<group>"; };
+		FR12 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFWriteError.swift; sourceTree = "<group>"; };
+		FR13 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFWriter.swift; sourceTree = "<group>"; };
+		FR14 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFWriterTail.swift; sourceTree = "<group>"; };
+		FR15 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFWriterMargins.swift; sourceTree = "<group>"; };
+		FR16 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFWriterUnify.swift; sourceTree = "<group>"; };
+		FR17 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFDoc.swift; sourceTree = "<group>"; };
+		FR18 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFPageInk.swift; sourceTree = "<group>"; };
+		IF00 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadPDFIOSApp.swift; sourceTree = "<group>"; };
+		IF01 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSDocumentStore.swift; sourceTree = "<group>"; };
+		IF02 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorScreen.swift; sourceTree = "<group>"; };
+		IF03 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFPagePreview.swift; sourceTree = "<group>"; };
+		IF04 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSExportOptions.swift; sourceTree = "<group>"; };
+		RESASSETS = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		RESINFO = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info-iOS.plist; sourceTree = "<group>"; };
+		APPPROD = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PadPDF.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		FRAMEWORKS = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		GROUPROOT = {
+			isa = PBXGroup;
+			children = (
+				GROUPIOS,
+				GROUPSHARED,
+				GROUPRES,
+				GROUPPROD,
+			);
+			sourceTree = "<group>";
+		};
+		GROUPSHARED = {
+			isa = PBXGroup;
+			children = (
+				FR00 /* PDFObjects.swift */,
+				FR01 /* PDFLexer.swift */,
+				FR02 /* PDFParser.swift */,
+				FR03 /* PDFSerialize.swift */,
+				FR04 /* PDFFile.swift */,
+				FR05 /* PDFObjectsRead.swift */,
+				FR06 /* PDFResolve.swift */,
+				FR07 /* PDFPages.swift */,
+				FR08 /* PDFPageRotation.swift */,
+				FR09 /* PDFPredictor.swift */,
+				FR10 /* PageRotation.swift */,
+				FR11 /* CropSpec.swift */,
+				FR12 /* PDFWriteError.swift */,
+				FR13 /* PDFWriter.swift */,
+				FR14 /* PDFWriterTail.swift */,
+				FR15 /* PDFWriterMargins.swift */,
+				FR16 /* PDFWriterUnify.swift */,
+				FR17 /* PDFDoc.swift */,
+				FR18 /* PDFPageInk.swift */,
+			);
+			name = Sources;
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		GROUPIOS = {
+			isa = PBXGroup;
+			children = (
+				IF00 /* PadPDFIOSApp.swift */,
+				IF01 /* IOSDocumentStore.swift */,
+				IF02 /* EditorScreen.swift */,
+				IF03 /* PDFPagePreview.swift */,
+				IF04 /* IOSExportOptions.swift */,
+			);
+			name = SourcesIOS;
+			path = SourcesIOS;
+			sourceTree = "<group>";
+		};
+		GROUPRES = {
+			isa = PBXGroup;
+			children = (
+				RESASSETS /* Assets.xcassets */,
+				RESINFO /* Info-iOS.plist */,
+			);
+			name = Resources;
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		GROUPPROD = {
+			isa = PBXGroup;
+			children = (
+				APPPROD /* PadPDF.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		TARGET = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CFGLISTTARGET;
+			buildPhases = (
+				SOURCES,
+				FRAMEWORKS,
+				RESOURCES,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PadPDF;
+			productName = PadPDF;
+			productReference = APPPROD;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		PROJECT = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					TARGET = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = CFGLISTPROJECT;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"zh-Hans",
+				Base,
+			);
+			mainGroup = GROUPROOT;
+			productRefGroup = GROUPPROD;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				TARGET,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		RESOURCES = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BFASSETS /* Assets.xcassets */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		SOURCES = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BF00 /* PDFObjects.swift */,
+				BF01 /* PDFLexer.swift */,
+				BF02 /* PDFParser.swift */,
+				BF03 /* PDFSerialize.swift */,
+				BF04 /* PDFFile.swift */,
+				BF05 /* PDFObjectsRead.swift */,
+				BF06 /* PDFResolve.swift */,
+				BF07 /* PDFPages.swift */,
+				BF08 /* PDFPageRotation.swift */,
+				BF09 /* PDFPredictor.swift */,
+				BF10 /* PageRotation.swift */,
+				BF11 /* CropSpec.swift */,
+				BF12 /* PDFWriteError.swift */,
+				BF13 /* PDFWriter.swift */,
+				BF14 /* PDFWriterTail.swift */,
+				BF15 /* PDFWriterMargins.swift */,
+				BF16 /* PDFWriterUnify.swift */,
+				BF17 /* PDFDoc.swift */,
+				BF18 /* PDFPageInk.swift */,
+				IB00 /* PadPDFIOSApp.swift */,
+				IB01 /* IOSDocumentStore.swift */,
+				IB02 /* EditorScreen.swift */,
+				IB03 /* PDFPagePreview.swift */,
+				IB04 /* IOSExportOptions.swift */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		CFGPROJDEBUG = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		CFGPROJRELEASE = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		CFGTARGETDEBUG = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info-iOS.plist;
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.llfne.padpdf;
+				PRODUCT_NAME = PadPDF;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CFGTARGETRELEASE = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info-iOS.plist;
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.llfne.padpdf;
+				PRODUCT_NAME = PadPDF;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		CFGLISTPROJECT = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CFGPROJDEBUG,
+				CFGPROJRELEASE,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CFGLISTTARGET = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CFGTARGETDEBUG,
+				CFGTARGETRELEASE,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = PROJECT;
+}

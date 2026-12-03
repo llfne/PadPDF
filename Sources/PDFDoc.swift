@@ -1,5 +1,4 @@
 import Foundation
-import AppKit
 import PDFKit
 
 final class PDFDoc: Identifiable, ObservableObject {

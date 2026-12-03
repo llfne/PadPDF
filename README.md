@@ -82,7 +82,21 @@ PadPDF 走第三条路：**只改页面框**（`CropBox` / `MediaBox`），并�
 >
 > 从源码自行构建不会出现这个提示。
 
-## 从源码构建
+## iOS / iPadOS 版
+
+同一套 PDF 引擎，外加一套 iOS 专用界面（`SourcesIOS/`），目标 **iOS 16.0**，iPhone 与 iPad 通用。
+工程文件：`PadPDFMobile.xcodeproj`。构建需要 Xcode 14.1 以上。
+
+```bash
+xcodebuild -project PadPDFMobile.xcodeproj -scheme PadPDF \
+  -destination 'generic/platform=iOS Simulator' build
+```
+
+文件往返方式（C 方案）：App 的 Documents 出现在「文件」App 的
+「我的 iPhone / 我的 iPad → PadPDF」里，可直接拖入、原位打开；导出一律生成
+`原名_cropped.pdf` 副本，不覆盖原件。细节见 [SourcesIOS/README.md](SourcesIOS/README.md)。
+
+## 从源码构建（macOS）
 
 只需要 macOS 13+ 和命令行工具（`xcode-select --install`），**不需要 Xcode**。
 
@@ -92,7 +106,7 @@ cd PadPDF
 bash scripts/build.sh
 ```
 
-产物：`build/PadPDF.app` 和 `dist/PadPDF-1.0.0.dmg`。
+产物：`build/PadPDF.app` 和 `dist/PadPDF-1.1.dmg`。
 
 ## 命令行
 
@@ -122,6 +136,7 @@ Sources/
   PDFPages.swift          页面树遍历、继承的 MediaBox / CropBox
   PDFPageRotation.swift   继承的 /Rotate
   PDFPredictor.swift      PNG / TIFF predictor
+  PDFResolve.swift        间接对象解引用
   PageRotation.swift      视觉方向 ←→ 未旋转方向 映射
   PDFWriter*.swift        增量追加写入器
   CropSpec.swift          边距模型

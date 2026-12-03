@@ -8,6 +8,10 @@ dist/
 xcuserdata/
 *.xcuserstate
 DerivedData/
+*.xcworkspace/xcuserdata/
+# 本机构建缓存（-derivedDataPath ./.xcbuild 与临时模块缓存）
+.xcbuild/
+.tmpdir/
 
 # macOS
 .DS_Store

@@ -17,7 +17,7 @@
 在终端执行：
 
 ```bash
-cd /Users/l/Documents/deepseek-harness/default-workspace/PadPDF-github
+cd PadPDF-github
 
 git remote add origin https://github.com/llfne/PadPDF.git
 git push -u origin main
@@ -33,39 +33,29 @@ git push -u origin main
 3. 勾选 `repo` 权限，生成后复制
 4. 推送时用户名填 `llfne`，密码粘贴 token
 
-## 三、发布第一个版本（可选）
+## 三、发布版本
 
-本地已有提交，但 DMG 不在仓库里（已由 .gitignore 排除）。发布方式二选一：
-
-**A. 手动上传**
+DMG 不在仓库里（已由 .gitignore 排除），发布需要手动上传附件。
+注意：仓库当前**没有** CI workflow（token 缺 workflow 权限，已移除），
+构建全部在本地完成。
 
 ```bash
-cd /Users/l/Documents/deepseek-harness/default-workspace/PadPDF-github
-bash scripts/build.sh
+cd PadPDF-github
+bash scripts/build.sh          # 版本号取自 Resources/Info.plist，不再写死在脚本里
 ```
 
 然后到 https://github.com/llfne/PadPDF/releases/new
 
-- Tag：`v1.0.0`
-- Title：`PadPDF 1.0.0`
-- 把 `dist/PadPDF-1.0.0.dmg` 拖进附件区
+- Tag：`v1.1`
+- Title：`PadPDF 1.1`
+- 把 `dist/PadPDF-1.1.dmg` 拖进附件区
 - Publish release
 
-**B. 用 GitHub Actions 自动构建**
-
-仓库里已包含 `.github/workflows/build.yml`，它会：
-
-- 手动触发（Actions 页面点 Run workflow），或
-- 打 tag 时自动构建并附加到 Release
-
-打 tag 的写法：
+也可以命令行打 tag 并推送：
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1 && git push origin v1.1
 ```
-
-然后在 Actions 跑完后，去 Releases 页面确认 DMG 已附上。
 
 ## 四、推送后可能需要调整的地方
 
@@ -79,10 +69,10 @@ git push origin v1.0.0
 
 ## 五、检查清单
 
-- [x] 38 个文件已提交，工作区干净
+- [x] 源码与资源文件已提交，工作区干净
 - [x] 占位符（`<you>`、`<your name>`）已全部替换为 `llfne`
 - [x] bundle id 为 `com.llfne.padpdf`
 - [x] `scripts/build.sh` 权限为 755，可直接执行
 - [x] `build/`、`dist/`、`*.dmg` 已由 .gitignore 排除
 - [x] 无调试代码残留
-- [ ] 推送（需要你在终端执行，我无法访问你的 GitHub 凭证）
+- [x] 已推送到 main（v1.0.0 已发布，v1.1 待发布）

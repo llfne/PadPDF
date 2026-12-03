@@ -11,7 +11,14 @@ extension PDFWriter {
         let nums = offsets.keys.sorted()
         guard let first = nums.first, let last = nums.last else { return }
 
-        // 组装区间：改动对象用新偏移，其余沿用原 xref 的条目
+        // 组装区间：改动对象用新偏移，其余沿用原 xref 的条目。
+        //
+        // 关于“洞”：传统 xref 段由若干子段组成，每个子段头写着「起始号 + 条数」。
+        // 编号不连续的地方会被下面的分组逻辑切成两个独立子段，所以中间跳过某个号
+        // 是合法写法，读取器会沿 /Prev 到旧表里找它。
+        // 因此压缩对象（只在 xref 流里有条目）必须跳过，绝不能在这里写 free——
+        // 写 free 会在新版本里把它声明成「已删除」，等于把页面树里的对象抹掉，
+        // 正是 HANDOFF 5.4 踩过的坑。
         var entries: [(Int, String)] = []
         for n in first...last {
             if let off = offsets[n] {
@@ -21,17 +28,17 @@ extension PDFWriter {
                 case .inUse(let off, let gen):
                     entries.append((n, String(format: "%010d %05d n \n", off, gen)))
                 case .compressed:
-                    // 只存在于对象流里的对象，本 xref 段里不能声明为 free；
-                    // 用一个指向对象流的合法写法做不到（那是 xref 流的语义），
-                    // 因此直接把该号留给旧 xref：这里写 free 会破坏它，
-                    // 所以跳过，让读取器继续沿用旧表。
+                    // 对象流里的对象：传统 xref 段无法表达压缩条目。
+                    // 跳过它，编号断点会被切成新的子段，旧条目由 /Prev 继续生效。
                     continue
                 case .free:
                     entries.append((n, "0000000000 65535 f \n"))
                 }
+            } else {
+                // 旧 xref 里根本没有这个号（有些 PDF 的编号有空洞）。
+                // 同样跳过即可：子段会在断点处分开，文件仍然合法。
+                continue
             }
-            // 旧表里没有这个号：说明是新增对象（如统一尺寸时的内容流）
-            // 这类对象一定在 offsets 里，不会走到这里
         }
 
         // 把连续编号合并成子段

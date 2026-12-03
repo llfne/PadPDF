@@ -36,7 +36,6 @@ enum PDFWriter {
             offset += 1
         }
 
-        var lastSkipped: Int? = nil
         var offsets: [Int: Int] = [:]
         for job in jobs {
             var dict = try pdf.dictionary(job.num)
@@ -49,10 +48,7 @@ enum PDFWriter {
             let y0 = crop[1] - vis.bottom
             let x1 = crop[2] + vis.right
             let y1 = crop[3] + vis.top
-            guard x1 - x0 > 1, y1 - y0 > 1 else {
-                lastSkipped = job.num
-                continue
-            }
+            guard x1 - x0 > 1, y1 - y0 > 1 else { continue }
 
             // CropBox 不能超出 MediaBox；外扩时 MediaBox 跟着长大
             let nx0 = min(x0, media[0]), ny0 = min(y0, media[1])
@@ -73,33 +69,8 @@ enum PDFWriter {
 
         guard !offsets.isEmpty else { return 0 }
 
-        let xrefPos = offset
-        var tail: [UInt8] = []
-        tail.append(contentsOf: Array("xref\n".utf8))
-        let nums = offsets.keys.sorted()
-        var i = 0
-        while i < nums.count {
-            var j = i
-            while j + 1 < nums.count && nums[j + 1] == nums[j] + 1 { j += 1 }
-            tail.append(contentsOf: Array("\(nums[i]) \(j - i + 1)\n".utf8))
-            for k in i...j {
-                tail.append(contentsOf: Array(String(format: "%010d 00000 n \n", offsets[nums[k]]!).utf8))
-            }
-            i = j + 1
-        }
-
-        var trailer: [String: PDFObj] = [:]
-        let maxObj = max(nums.max() ?? 0, pdf.xref.keys.max() ?? 0)
-        trailer["Size"] = .int(maxObj + 1)
-        if let root = pdf.trailer["Root"] { trailer["Root"] = root }
-        if let info = pdf.trailer["Info"] { trailer["Info"] = info }
-        if let id = pdf.trailer["ID"] { trailer["ID"] = id }
-        trailer["Prev"] = .int(pdf.startxref)
-
-        tail.append(contentsOf: Array("trailer\n".utf8))
-        tail.append(contentsOf: pdfSerialize(.dict(trailer)))
-        tail.append(contentsOf: Array("\nstartxref\n\(xrefPos)\n%%EOF\n".utf8))
-        try handle.write(contentsOf: Data(tail))
+        // 尾部写入只保留一份实现（PDFWriterTail.swift），避免两套 xref 逻辑各自演化
+        try writeTail(pdf: pdf, offsets: offsets, at: offset, handle: handle)
         return offsets.count
     }
 
