@@ -1,64 +1,57 @@
 # PadPDF
 
-PadPDF 是一款在 Mac、iPad 和 iPhone 上本地运行的 PDF 页面工具。打印讲义时，你可以只给奇数页留出装订边；整理教材时，也可以把某一章单独存成 PDF。两种操作都保留原稿中的文字、矢量图形和扫描图像，结果另存为副本。
+![PadPDF · 给课件留出手写的地方。一页微积分讲义的右侧加宽了 60 毫米，紫色手写推导与原题并排。](docs/study-cover.png)
 
-**[下载 macOS 版](https://github.com/llfne/PadPDF/releases/download/v1.2/PadPDF-1.2.dmg)** · [iPhone / iPad 未签名 IPA](https://github.com/llfne/PadPDF/releases/download/v1.2/PadPDF-1.2-unsigned.ipa) · [1.2 更新说明](https://github.com/llfne/PadPDF/releases/tag/v1.2)
+课件铺满了整页，一行公式却还没推完。PadPDF 可以把 PDF 的任意一边加宽，让题目和你的解题过程留在同一页。用 Mac、iPad 或 iPhone 准备好讲义，再回到平时用的笔记 App 里写。
 
-<p align="center">
-  <img src="docs/screenshot.png" width="920" alt="PadPDF 桌面编辑器，正在预览印刷手册第 2 页增加 10 毫米左边距后的效果">
-</p>
+**[下载 Mac 版](https://github.com/llfne/PadPDF/releases/download/v1.2/PadPDF-1.2.dmg)**　·　**[iPad / iPhone 安装说明](SourcesIOS/README.md#未签名-ipa)**　·　[查看 1.2 版本](https://github.com/llfne/PadPDF/releases/tag/v1.2)
 
-## 用 PadPDF 做什么
+## 拿这页讲义试一试
 
-| 我想做的事 | 在应用中怎么做 |
+[打开原始讲义](docs/examples/calculus.pdf)　→　[打开右侧留白 60 mm 的 PDF](docs/examples/calculus-notes.pdf)
+
+两份文件都是首图里的《切线的斜率》。把第二份导入笔记 App，就能在曲线旁边写出自己的解法。首图中的紫色笔迹示意写完后的效果，下载的样张留给你自己写。
+
+## 给自己的课件加白边
+
+1. **导入讲义。** 在 PadPDF 打开 PDF，选择「调整页面」。
+2. **留出要写的位置。** 要在课件旁记笔记，把右边距设为 `+60 mm`。想在题目下方列算式，就增加下边距。四边可以单独调整，预览里能看到空白加在哪里。
+3. **导出，开始写。** iPad 和 iPhone 可以从分享菜单把副本送到笔记 App。Mac 默认把副本放在「下载/PadPDF」里。
+
+白边是 PDF 页面的一部分，换个阅读器也能看见。PadPDF 在设备上处理文件，原稿单独保留。扩边时文字和图形保持原来的大小，原本可搜索的文字仍然可搜索。
+
+## 整理一门课的资料
+
+| 学习时遇到的情况 | 在 PadPDF 里怎么做 |
 | --- | --- |
-| 给双面打印的讲义留装订边 | 选择「调整页面」，将左边距设为 `+10` mm，页面范围选「奇数页」。其余页保留原尺寸。 |
-| 裁去扫描件的白边 | 在 Mac 预览上拖动裁剪框，或输入负边距。也可以用「贴合内容」按本页或全书的内容边界计算边距。 |
-| 把几页资料单独发给别人 | 选择「提取页面 → 指定页」，输入 `2,5-8`。导出的 PDF 共 5 页，顺序与原稿一致。 |
-| 只把一页改成 A4 | 翻到目标页，开启「统一页面尺寸」，选择 A4 和「当前页」。需要额外留白时，可以同时设置边距。 |
-| 一次处理一批文件 | 在 Mac 侧栏勾选文档，打开「批量导出」。各文件可以沿用自己的边距，也可以统一采用当前文件的设置。 |
+| 只有几道大题需要演算空间 | 在「调整页面」选「指定页」，输入如 `3,7-9`，只给这些页增加下边距。 |
+| 复习时只想带上某一章 | 选「提取页面」，输入章节页码，导出独立 PDF。提取会保留正文和图像，原有批注、表单和书签不会随之导出。 |
+| 想给整学期的课件留一样宽的笔记栏 | 在 Mac 侧栏勾选多个文件，在「批量导出」里选「使用当前文件的边距」。 |
 
-## 原稿与导出副本
+## 安装与构建
 
-**调整页面**会复制原文件，在副本末尾追加新的页面框。页面内容流、字体和图像沿用原稿。边距以毫米计，正数增加留白，负数裁切。裁切只改变可见区域，框外内容仍在文件中，敏感信息需要使用专门的涂黑工具删除。
+- **Mac · macOS 13 或更新版本。** 下载 DMG 后，将 PadPDF 拖到「应用程序」。同一安装包支持 Apple 芯片与 Intel。当前版本采用本地签名，尚未经过 Apple 公证。
+- **iPad / iPhone · iPadOS / iOS 16 或更新版本。** 发布页提供未签名 IPA，安装前需要自行签名。有 Xcode 也可以从源码构建。[移动端安装指南](SourcesIOS/README.md)
 
-**提取页面**会建立新的 PDF，将选中页的正文、嵌入字体和图像资源写入其中。这项操作使用原始页面尺寸，文档书签、交互表单和页面批注不随副本导出。两种工具均要求输入未加密的 PDF。
+<details>
+<summary>Mac 命令行与源码构建</summary>
 
-默认文件名分别是 `原名_cropped.pdf` 和 `原名_pages.pdf`。Mac 默认存入「下载/PadPDF」，可在编辑器底部更改目录。iPhone 和 iPad 将副本存入「文件」App 中的 PadPDF 文件夹，导出后可以直接分享。
-
-## 安装
-
-- **macOS 13 及以上**　打开 DMG，将 PadPDF 拖到「应用程序」。同一安装包支持 Apple 芯片和 Intel Mac。当前发行包采用 ad-hoc 签名，尚未经过 Apple 公证。
-- **iOS / iPadOS 16 及以上**　IPA 需使用自己的证书签名后安装。有 Xcode 的用户也可以打开工程直接构建。详见[移动端构建与安装说明](SourcesIOS/README.md)。
-
-## 命令行
-
-Mac 应用内置同一套页面工具。以下命令使用安装到「应用程序」的版本。
+给课件右侧增加 60 mm，并将结果另存为副本：
 
 ```bash
-PADPDF="/Applications/PadPDF.app/Contents/MacOS/PadPDF"
-
-# 查看页数与页面尺寸
-"$PADPDF" --info notes.pdf
-
-# 只给奇数页增加 10 mm 左边距
-"$PADPDF" --crop notes.pdf notes-print.pdf --pages odd --left 10
-
-# 将第 2 页和第 5 至 8 页提取为一个文件
-"$PADPDF" --extract notes.pdf chapter.pdf --pages 2,5-8
+"/Applications/PadPDF.app/Contents/MacOS/PadPDF" \
+  --crop lecture.pdf lecture-notes.pdf --right 60
 ```
 
-## 从源码构建
-
-macOS 版使用 SwiftUI、PDFKit 和系统命令行工具。安装 Xcode Command Line Tools 后即可构建。移动版需要完整 Xcode。
+从源码构建 Mac 版需要 Xcode Command Line Tools，构建移动版需要完整 Xcode。
 
 ```bash
 git clone https://github.com/llfne/PadPDF.git
 cd PadPDF
-bash scripts/build.sh       # 生成 macOS 应用和 DMG
-bash scripts/build-ipa.sh   # 生成未签名 IPA
+bash scripts/build.sh       # macOS 应用与 DMG
+bash scripts/build-ipa.sh   # 未签名 IPA
 ```
 
-导出回归测试使用 Python 和 pypdf，覆盖指定页和奇偶页、嵌入中文字体、扫描图像、增量更新，以及导出失败时的文件保护。运行方法见[贡献指南](CONTRIBUTING.md)。
+</details>
 
-[更新记录](CHANGELOG.md) · [MIT 许可证](LICENSE)
+目前支持未加密的 PDF。[更新记录](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可证](LICENSE)
