@@ -6,7 +6,7 @@ enum CLI {
     static func runIfNeeded() -> Bool {
         let args = CommandLine.arguments
         guard args.count >= 2,
-              args[1] == "--crop" || args[1] == "--info" else { return false }
+              ["--crop", "--info", "--extract"].contains(args[1]) else { return false }
 
         if args[1] == "--info" {
             guard args.count >= 3 else {
@@ -34,35 +34,54 @@ enum CLI {
             exit(0)
         }
 
-        guard args.count >= 4 else {
-            FileHandle.standardError.write(Data("用法：PadPDF --crop <输入.pdf> <输出.pdf> [--top mm] [--right mm] [--bottom mm] [--left mm]\n".utf8))
+        let extracting = args[1] == "--extract"
+        func usageError(_ message: String) -> Never {
+            FileHandle.standardError.write(Data((message + "\n").utf8))
             exit(2)
+        }
+        guard args.count >= 4 else {
+            usageError("用法：PadPDF --crop|--extract 输入.pdf 输出.pdf [--pages 1-3,7|odd|even]")
         }
         let src = URL(fileURLWithPath: args[2])
         let dst = URL(fileURLWithPath: args[3])
         var spec = CropSpec()
-        var i = 4
-        while i + 1 < args.count {
-            let value = Double(args[i + 1]) ?? 0
-            switch args[i] {
-            case "--top": spec.top = value * 72 / 25.4
-            case "--right": spec.right = value * 72 / 25.4
-            case "--bottom": spec.bottom = value * 72 / 25.4
-            case "--left": spec.left = value * 72 / 25.4
-            default: break
+        var scope = ExportScope.all
+        var range = ""
+        for i in stride(from: 4, to: args.count, by: 2) {
+            guard i + 1 < args.count else { usageError("缺少参数值：\(args[i])") }
+            let value = args[i + 1]
+            if args[i] == "--pages" {
+                range = value
+                switch value {
+                case "odd": scope = .odd
+                case "even": scope = .even
+                case "all": scope = .all
+                default: scope = .range
+                }
+                continue
             }
-            i += 2
+            guard !extracting, let mm = Double(value), (mm / 25.4 * 72).isFinite else {
+                usageError("无效参数：\(args[i]) \(value)")
+            }
+            let pt = mm / 25.4 * 72
+            switch args[i] {
+            case "--top": spec.top = pt
+            case "--right": spec.right = pt
+            case "--bottom": spec.bottom = pt
+            case "--left": spec.left = pt
+            default: usageError("未知参数：\(args[i])")
+            }
         }
-
         do {
             let data = try Data(contentsOf: src, options: .mappedIfSafe)
             let pdf = try PDFFile(data: data)
+            if pdf.isEncrypted() { throw PDFWriteError.encrypted }
             let count = try pdf.pageNumbers().count
-            var specs: [Int: CropSpec] = [:]
-            for n in 0..<count { specs[n] = spec }
+            let indices = try scope.indices(total: count, current: 0, range: range)
+            let export = PageExport(operation: extracting ? .extract : .adjust, indices: indices, margins: spec)
             let t0 = Date()
-            let changed = try PDFWriter.writeIncremental(src: src, dst: dst, specs: specs)
-            print(String(format: "已写入 %@，改动 %d 页，耗时 %.2fs",
+            let changed = try export.write(from: src, to: dst, replace: true)
+            print(String(format: "已写入 %@，处理 %d 页，耗时 %.2fs",
                          dst.lastPathComponent, changed, Date().timeIntervalSince(t0)))
             exit(0)
         } catch {

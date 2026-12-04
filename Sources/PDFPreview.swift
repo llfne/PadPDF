@@ -8,11 +8,11 @@ final class OverlayPDFView: PDFView {
     var onSpecChange: ((CropSpec) -> Void)?
     var onPageChange: ((Int) -> Void)?
 
+    var showsAdjustment = true
     private(set) var spec = CropSpec()
     private var overlay: CropOverlayView?
     private var observing = false
     private var adjustingScale = false
-    private var lastReportedPage = -1
 
     /// 缩放基准：让「页面 ∪ 裁剪框」整体刚好放得下
     private let fitPadding: CGFloat = 28
@@ -32,7 +32,15 @@ final class OverlayPDFView: PDFView {
         backgroundColor = .underPageBackgroundColor
         minScaleFactor = 0.02
         maxScaleFactor = 12
+        NotificationCenter.default.addObserver(self, selector: #selector(didChangePage),
+                                               name: .PDFViewPageChanged, object: self)
         startObservingScroll()
+    }
+
+    @objc private func didChangePage() {
+        guard !adjustingScale else { return }
+        onPageChange?(currentPageIndex)
+        updateOverlayGeometry()
     }
 
     private func startObservingScroll() {
@@ -48,26 +56,10 @@ final class OverlayPDFView: PDFView {
     }
 
     @objc private func scrollDidChange() {
-        if let idx = currentPageIfVisible, idx != lastReportedPage {
-            lastReportedPage = idx
-            onPageChange?(idx)
-        }
         updateOverlayGeometry()
     }
 
     // MARK: 页码
-
-    /// 连续滚动模式下取视口中心所在的页
-    var currentPageIfVisible: Int? {
-        guard let doc = document else { return nil }
-        let center = CGPoint(x: bounds.midX, y: bounds.midY)
-        for i in 0..<doc.pageCount {
-            guard let page = doc.page(at: i) else { continue }
-            let r = convert(page.bounds(for: .cropBox), from: page)
-            if r.contains(center) { return i }
-        }
-        return currentPageIndex
-    }
 
     var currentPageIndex: Int {
         guard let doc = document, let page = currentPage else { return 0 }
@@ -79,8 +71,6 @@ final class OverlayPDFView: PDFView {
               let page = doc.page(at: index) else { return }
         go(to: page)
         refreshOverlay(spec: spec, refit: true)
-        lastReportedPage = index
-        onPageChange?(index)
     }
 
     // MARK: 缩放
@@ -110,7 +100,9 @@ final class OverlayPDFView: PDFView {
         guard !adjustingScale, let target = targetScale() else { return }
         if abs(target - scaleFactor) / max(scaleFactor, 0.001) > 0.01 {
             adjustingScale = true
+            let anchor = currentPage
             scaleFactor = target
+            if let anchor, currentPage !== anchor { go(to: anchor) }
             adjustingScale = false
         }
     }
@@ -122,7 +114,7 @@ final class OverlayPDFView: PDFView {
         startObservingScroll()
         refitScale()
 
-        guard let page = currentPage else {
+        guard showsAdjustment, let page = currentPage else {
             overlay?.isHidden = true
             return
         }

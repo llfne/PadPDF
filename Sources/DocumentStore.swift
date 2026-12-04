@@ -31,6 +31,9 @@ final class DocumentStore: ObservableObject {
     @Published var progress: ExportProgress?
     @Published var showBatchSheet = false
 
+    @Published var operation: PageOperation = .adjust {
+        didSet { if suffix == oldValue.suffix { suffix = operation.suffix } }
+    }
     @Published var scope: ExportScope = .all
     @Published var pageRange: String = ""
     @Published var unifyEnabled = false
@@ -99,6 +102,7 @@ final class DocumentStore: ObservableObject {
     }
 
     func selectAll(_ value: Bool) {
+        objectWillChange.send()
         for d in docs { d.selected = value }
     }
 
@@ -107,27 +111,15 @@ final class DocumentStore: ObservableObject {
         statusIsError = error
     }
 
-    // MARK: 页范围
+    func toggleSelection(_ doc: PDFDoc) {
+        objectWillChange.send()
+        doc.selected.toggle()
+    }
 
-    nonisolated static func parseRange(_ spec: String, total: Int) -> [Int] {
-        let trimmed = spec.trimmingCharacters(in: .whitespaces)
-        if trimmed.isEmpty { return Array(0..<total) }
-        var out = Set<Int>()
-        for part in trimmed.split(whereSeparator: { $0 == "," || $0 == "，" || $0 == "、" || $0 == " " }) {
-            let p = part.trimmingCharacters(in: .whitespaces)
-            if p.contains("-") || p.contains("~") {
-                let sep: Character = p.contains("-") ? "-" : "~"
-                let bits = p.split(separator: sep, maxSplits: 1)
-                if bits.count == 2, let a = Int(bits[0]), let b = Int(bits[1]) {
-                    for v in min(a, b)...max(a, b) where v >= 1 && v <= total {
-                        out.insert(v - 1)
-                    }
-                }
-            } else if let v = Int(p), v >= 1, v <= total {
-                out.insert(v - 1)
-            }
-        }
-        return out.sorted()
+    func presentBatch() {
+        guard !isBusy, !docs.isEmpty else { return }
+        progress = nil
+        showBatchSheet = true
     }
 
     // MARK: 导出
@@ -187,10 +179,20 @@ final class DocumentStore: ObservableObject {
 
     private func startExport(docs targets: [PDFDoc]) {
         guard !isBusy else { return }
+        guard !suffix.contains("/") && !suffix.contains("\0") else {
+            setStatus("文件名后缀不能包含路径分隔符", error: true)
+            return
+        }
         isBusy = true
 
         let folder = outputFolder
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        } catch {
+            isBusy = false
+            setStatus(error.localizedDescription, error: true)
+            return
+        }
 
         let scope = self.scope
         let range = self.pageRange
@@ -200,18 +202,23 @@ final class DocumentStore: ObservableObject {
         // 以「当前文件」为基准：批量导出时，所有选中文件都用当前文件的边距
         let reference = current?.spec ?? CropSpec()
         let useReference = syncMarginsFromCurrent
-        let jobs = targets.map { ($0.url, useReference ? reference : $0.spec, $0.pageCount) }
+        let operation = self.operation
+        let jobs = targets.map { doc in
+            (id: doc.id, url: doc.url, spec: useReference ? reference : doc.spec,
+             count: doc.pageCount, page: doc.pageIndex)
+        }
 
         progress = ExportProgress(done: 0, total: jobs.count,
-                                  currentName: jobs.first.map { $0.0.lastPathComponent } ?? "",
+                                  currentName: jobs.first.map { $0.url.lastPathComponent } ?? "",
                                   outputDir: folder)
 
         Task.detached(priority: .userInitiated) {
             var ok: [String] = []
             var bad: [String] = []
+            var completed = Set<UUID>()
 
             for (idx, job) in jobs.enumerated() {
-                let (url, spec, count) = job
+                let url = job.url
                 let base = url.deletingPathExtension().lastPathComponent
                 let dst = Self.uniqueURL(in: folder, base: base, suffix: sfx)
 
@@ -221,63 +228,35 @@ final class DocumentStore: ObservableObject {
                 }
 
                 do {
-                    try Self.cloneOrCopy(src: url, dst: dst)
-
-                    var indices: [Int]
-                    switch scope {
-                    case .all: indices = Array(0..<count)
-                    case .current: indices = [0]
-                    case .range: indices = Self.parseRange(range, total: count)
-                    }
-                    if indices.isEmpty { indices = Array(0..<count) }
-
-                    if unify {
-                        let target = TargetSize(width: preset.1 / 25.4 * 72,
-                                                height: preset.2 / 25.4 * 72)
-                        try PDFWriter.unifySizes(src: dst, dst: dst, target: target, inPlace: true)
-                    }
-
-                    if !spec.isIdentity {
-                        var perPage: [Int: CropSpec] = [:]
-                        for i in indices { perPage[i] = spec }
-                        try PDFWriter.applyMargins(src: dst, dst: dst, specs: perPage)
-                    }
+                    let indices = try scope.indices(total: job.count, current: job.page, range: range)
+                    let paper = unify ? TargetSize(width: preset.1 / 25.4 * 72,
+                                                   height: preset.2 / 25.4 * 72) : nil
+                    let export = PageExport(operation: operation, indices: indices, margins: job.spec, paper: paper)
+                    try export.write(from: url, to: dst)
                     ok.append(dst.lastPathComponent)
+                    completed.insert(job.id)
                 } catch {
-                    try? FileManager.default.removeItem(at: dst)
                     bad.append("\(url.lastPathComponent)：\(error.localizedDescription)")
                 }
             }
 
             let succeeded = ok
             let failed = bad
+            let completedIDs = completed
             await MainActor.run {
                 self.isBusy = false
                 self.progress?.done = jobs.count
                 self.progress?.finished = true
                 self.progress?.succeeded = succeeded
                 self.progress?.failed = failed
-                for d in targets { d.applied = true }
+                for d in targets { d.applied = completedIDs.contains(d.id) }
                 if failed.isEmpty {
                     self.setStatus("已导出 \(succeeded.count) 个文件")
                 } else {
-                    self.setStatus("\(succeeded.count) 个成功，\(failed.count) 个失败", error: true)
+                    self.setStatus(jobs.count == 1 ? failed[0] : "\(succeeded.count) 个成功，\(failed.count) 个失败", error: true)
                 }
             }
         }
     }
 
-    nonisolated static func cloneOrCopy(src: URL, dst: URL) throws {
-        if FileManager.default.fileExists(atPath: dst.path) {
-            try FileManager.default.removeItem(at: dst)
-        }
-        try PDFWriter.cloneOrCopy(src: src, dst: dst)
-    }
-}
-
-enum ExportScope: String, CaseIterable, Identifiable {
-    case all = "所有页"
-    case current = "当前页"
-    case range = "指定页"
-    var id: String { rawValue }
 }

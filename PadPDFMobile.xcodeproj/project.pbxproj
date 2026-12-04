@@ -26,6 +26,8 @@
 		BF16 = {isa = PBXBuildFile; fileRef = FR16; };
 		BF17 = {isa = PBXBuildFile; fileRef = FR17; };
 		BF18 = {isa = PBXBuildFile; fileRef = FR18; };
+		BF19 = {isa = PBXBuildFile; fileRef = FR19; };
+		BF20 = {isa = PBXBuildFile; fileRef = FR20; };
 		IB00 = {isa = PBXBuildFile; fileRef = IF00; };
 		IB01 = {isa = PBXBuildFile; fileRef = IF01; };
 		IB02 = {isa = PBXBuildFile; fileRef = IF02; };
@@ -54,6 +56,8 @@
 		FR16 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFWriterUnify.swift; sourceTree = "<group>"; };
 		FR17 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFDoc.swift; sourceTree = "<group>"; };
 		FR18 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFPageInk.swift; sourceTree = "<group>"; };
+		FR19 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageExport.swift; sourceTree = "<group>"; };
+		FR20 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFExtract.swift; sourceTree = "<group>"; };
 		IF00 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadPDFIOSApp.swift; sourceTree = "<group>"; };
 		IF01 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSDocumentStore.swift; sourceTree = "<group>"; };
 		IF02 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorScreen.swift; sourceTree = "<group>"; };
@@ -107,6 +111,8 @@
 				FR16 /* PDFWriterUnify.swift */,
 				FR17 /* PDFDoc.swift */,
 				FR18 /* PDFPageInk.swift */,
+				FR19 /* PageExport.swift */,
+				FR20 /* PDFExtract.swift */,
 			);
 			name = Sources;
 			path = Sources;
@@ -231,6 +237,8 @@
 				BF16 /* PDFWriterUnify.swift */,
 				BF17 /* PDFDoc.swift */,
 				BF18 /* PDFPageInk.swift */,
+				BF19 /* PageExport.swift */,
+				BF20 /* PDFExtract.swift */,
 				IB00 /* PadPDFIOSApp.swift */,
 				IB01 /* IOSDocumentStore.swift */,
 				IB02 /* EditorScreen.swift */,
@@ -271,10 +279,10 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Resources/Info-iOS.plist;
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.llfne.padpdf;
 				PRODUCT_NAME = PadPDF;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -287,10 +295,10 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Resources/Info-iOS.plist;
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.llfne.padpdf;
 				PRODUCT_NAME = PadPDF;
 				SWIFT_EMIT_LOC_STRINGS = YES;

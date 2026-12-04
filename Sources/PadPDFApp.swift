@@ -58,7 +58,7 @@ struct RootView: View {
                 store.exportCurrent()
             }
             .onReceive(NotificationCenter.default.publisher(for: .padpdfExportAll)) { _ in
-                store.showBatchSheet = true
+                store.presentBatch()
             }
     }
 }

@@ -16,13 +16,22 @@ struct BatchSheet: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
-                        marginMode
+                        Picker("处理方式", selection: $store.operation) {
+                            ForEach(PageOperation.allCases) { Text($0.rawValue).tag($0) }
+                        }.pickerStyle(.segmented)
+                        if store.operation == .adjust {
+                            marginMode
+                        } else {
+                            Text("每个勾选的文档分别生成一份只含选中页的 PDF。")
+                                .foregroundStyle(.secondary)
+                        }
                         Divider()
                         fileList
                         Divider()
                         settings
                         Divider()
                         outputSection
+                        if store.statusIsError { Text(store.status).foregroundStyle(.red) }
                     }
                     .padding(18)
                 }
@@ -41,7 +50,7 @@ struct BatchSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("批量导出")
                     .font(.title3.weight(.semibold))
-                Text("把同一套边距应用到多个文件")
+                Text("为选中的文档分别生成副本")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -138,7 +147,7 @@ struct BatchSheet: View {
                     ForEach(store.docs) { doc in
                         HStack(spacing: 8) {
                             Button {
-                                doc.selected.toggle()
+                                store.toggleSelection(doc)
                             } label: {
                                 Image(systemName: doc.selected ? "checkmark.square.fill" : "square")
                                     .foregroundStyle(doc.selected ? Color.accentColor : .secondary)
@@ -159,7 +168,7 @@ struct BatchSheet: View {
                             Text("\(doc.pageCount) 页")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
-                            Text(syncLabel(doc))
+                            Text(store.operation == .adjust ? syncLabel(doc) : "")
                                 .font(.caption2)
                                 .foregroundStyle(syncColor(doc))
                                 .frame(width: 30, alignment: .trailing)
@@ -195,9 +204,9 @@ struct BatchSheet: View {
                         Text(s.rawValue).tag(s)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
                 .labelsHidden()
-                .frame(width: 260)
+                .frame(width: 110)
                 .help("只处理整份文档、当前页，还是指定页码")
 
                 if store.scope == .range {
@@ -208,21 +217,27 @@ struct BatchSheet: View {
                 }
             }
 
-            HStack(spacing: 10) {
-                Text("页面尺寸")
-                    .frame(width: 70, alignment: .leading)
-                    .foregroundStyle(.secondary)
-                Toggle("统一为", isOn: $store.unifyEnabled)
-                    .help("把所有页面设成同一尺寸")
-                Picker("", selection: $store.unifySizeIndex) {
-                    ForEach(Array(DocumentStore.presets.enumerated()), id: \.offset) { i, p in
-                        Text(p.0).tag(i)
+            if store.scope == .current {
+                Text("使用各文档上次浏览的页码，尚未翻阅的文档使用第 1 页。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if store.operation == .adjust {
+                HStack(spacing: 10) {
+                    Text("页面尺寸")
+                        .frame(width: 70, alignment: .leading)
+                        .foregroundStyle(.secondary)
+                    Toggle("统一为", isOn: $store.unifyEnabled)
+                        .help("把所有页面设成同一尺寸")
+                    Picker("", selection: $store.unifySizeIndex) {
+                        ForEach(Array(DocumentStore.presets.enumerated()), id: \.offset) { i, p in
+                            Text(p.0).tag(i)
+                        }
                     }
+                    .labelsHidden()
+                    .frame(width: 100)
+                    .disabled(!store.unifyEnabled)
+                    Spacer()
                 }
-                .labelsHidden()
-                .frame(width: 100)
-                .disabled(!store.unifyEnabled)
-                Spacer()
             }
 
             HStack(spacing: 10) {
@@ -233,7 +248,7 @@ struct BatchSheet: View {
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 130)
                     .help("加在原文件名后面的部分")
-                Text("如 报告_cropped.pdf")
+                Text("如 报告\(store.suffix).pdf")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }

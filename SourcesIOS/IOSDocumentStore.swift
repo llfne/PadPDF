@@ -90,19 +90,18 @@ final class IOSDocumentStore: ObservableObject {
         docs.remove(atOffsets: offsets)
     }
 
+    func registerExport(_ url: URL) {
+        if !docs.contains(where: { $0.url == url }), let doc = PDFDoc(url: url) {
+            docs.insert(doc, at: 0)
+        }
+    }
+
     func setStatus(_ text: String, error: Bool = false) {
         status = text
         statusIsError = error
     }
 
     // MARK: 导出
-
-    nonisolated static func cloneOrCopy(src: URL, dst: URL) throws {
-        if FileManager.default.fileExists(atPath: dst.path) {
-            try FileManager.default.removeItem(at: dst)
-        }
-        try PDFWriter.cloneOrCopy(src: src, dst: dst)
-    }
 
     /// 在指定目录里找一个不冲突的文件名（后台线程可用，不依赖 MainActor）
     nonisolated static func uniqueURL(in folder: URL, base: String, suffix: String = "") -> URL {
@@ -120,33 +119,6 @@ final class IOSDocumentStore: ObservableObject {
         ("B5", 176, 250), ("Letter", 215.9, 279.4),
     ]
 
-    nonisolated static func parseRange(_ spec: String, total: Int) -> [Int] {
-        let trimmed = spec.trimmingCharacters(in: .whitespaces)
-        if trimmed.isEmpty { return Array(0..<total) }
-        var out = Set<Int>()
-        for part in trimmed.split(whereSeparator: { $0 == "," || $0 == "，" || $0 == "、" || $0 == " " }) {
-            let p = part.trimmingCharacters(in: .whitespaces)
-            if p.contains("-") || p.contains("~") {
-                let sep: Character = p.contains("-") ? "-" : "~"
-                let bits = p.split(separator: sep, maxSplits: 1)
-                if bits.count == 2, let a = Int(bits[0]), let b = Int(bits[1]) {
-                    for v in min(a, b)...max(a, b) where v >= 1 && v <= total {
-                        out.insert(v - 1)
-                    }
-                }
-            } else if let v = Int(p), v >= 1, v <= total {
-                out.insert(v - 1)
-            }
-        }
-        return out.sorted()
-    }
-}
-
-enum ExportScope: String, CaseIterable, Identifiable {
-    case all = "所有页"
-    case current = "当前页"
-    case range = "指定页"
-    var id: String { rawValue }
 }
 
 extension URL {

@@ -9,6 +9,7 @@ final class PDFDoc: Identifiable, ObservableObject {
     let pageSizes: [CGSize]
     let pageBoxes: [CGRect]
 
+    @Published var pageIndex = 0
     @Published var spec = CropSpec()
     @Published var applied = false
     /// 批量模式下是否选中
@@ -21,12 +22,13 @@ final class PDFDoc: Identifiable, ObservableObject {
         guard let doc = PDFDocument(url: url) else { return nil }
         self.url = url
         self.name = url.lastPathComponent
-        self.isLocked = doc.isLocked
+        self.isLocked = doc.isEncrypted
+        guard isLocked || doc.pageCount > 0 else { return nil }
         self.pageCount = doc.pageCount
         var sizes: [CGSize] = []
         var boxes: [CGRect] = []
         for i in 0..<doc.pageCount {
-            guard let page = doc.page(at: i) else { continue }
+            guard let page = doc.page(at: i) else { return nil }
             var b = page.bounds(for: .cropBox)
             if b.width < 1 || b.height < 1 { b = page.bounds(for: .mediaBox) }
             boxes.append(b)

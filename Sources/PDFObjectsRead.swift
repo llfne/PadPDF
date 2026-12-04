@@ -8,57 +8,31 @@ extension PDFFile {
         }
         var lex = Lexer(bytes, offset)
         lex.skipWS()
-        // 对象号
-        var num = 0
-        var digits = 0
-        while lex.i < bytes.count && bytes[lex.i] >= 0x30 && bytes[lex.i] <= 0x39 {
-            num = num * 10 + Int(bytes[lex.i] - 0x30)
-            lex.i += 1
-            digits += 1
-        }
-        guard digits > 0 else { throw PDFParseError.badToken }
-        lex.skipWS()
-        while lex.i < bytes.count && bytes[lex.i] >= 0x30 && bytes[lex.i] <= 0x39 { lex.i += 1 }
-        lex.skipWS()
-        try lex.expectAscii("obj")
+        try lex.skipIndirectHeader()
         let obj = try lex.parseObject()
         lex.skipWS()
 
         guard lex.i + 6 <= bytes.count else { return obj }
         if bytes[lex.i] == 0x73, bytes[lex.i + 1] == 0x74, bytes[lex.i + 2] == 0x72,
            bytes[lex.i + 3] == 0x65, bytes[lex.i + 4] == 0x61, bytes[lex.i + 5] == 0x6D {
-            var p = lex.i + 6
-            while p < bytes.count && Lexer.isWS(bytes[p]) { p += 1 }
-            let len: Int
-            if bytes[p] == 0x2F {
-                var l2 = Lexer(bytes, p)
-                let key = l2.readName()
-                var lengthValue: Int? = nil
-                if let dictObj = obj.asDict, let entry = dictObj[key] {
-                    if case .ref(let rnum) = entry {
-                        lengthValue = try object(rnum).asInt
-                    } else {
-                        lengthValue = entry.asInt
-                    }
-                }
-                guard let iv = lengthValue else {
-                    throw PDFParseError.unsupported("stream /Length 无法解析")
-                }
-                len = iv
-            } else {
-                var v = 0
-                while p < bytes.count && bytes[p] >= 0x30 && bytes[p] <= 0x39 {
-                    v = v * 10 + Int(bytes[p] - 0x30)
-                    p += 1
-                }
-                len = v
-            }
-            // 跳到 endstream 之前：优先用 /Length，失败时搜索关键字
             var rawStart = lex.i + 6
-            while rawStart < bytes.count && Lexer.isWS(bytes[rawStart]) { rawStart += 1 }
-            if rawStart == bytes.count { throw PDFParseError.badToken }
-            var rawEnd = rawStart + len
-            if rawEnd > bytes.count || !looksLikeEndstream(rawEnd) {
+            // Only the EOL belongs to the stream header. Other whitespace can be binary payload.
+            if rawStart < bytes.count, bytes[rawStart] == 13 { rawStart += 1 }
+            if rawStart < bytes.count, bytes[rawStart] == 10 { rawStart += 1 }
+            guard rawStart < bytes.count else { throw PDFParseError.badToken }
+            let declared = obj.asDict?["Length"]
+            var length = declared?.asInt
+            if let ref = declared?.asRef, let entry = xref[ref], case .inUse(let at, _) = entry,
+               bytes.indices.contains(at), at != offset {
+                var lexer = Lexer(bytes, at)
+                if (try? lexer.skipIndirectHeader()) != nil {
+                    length = (try? lexer.parseObject())?.asInt
+                }
+            }
+            let rawEnd: Int
+            if let length, length >= 0, length <= bytes.count - rawStart, looksLikeEndstream(rawStart + length) {
+                rawEnd = rawStart + length
+            } else {
                 rawEnd = findEndstream(from: rawStart)
             }
             let raw = Array(bytes[rawStart..<min(rawEnd, bytes.count)])
@@ -100,10 +74,13 @@ extension PDFFile {
         var result: PDFObj = .null
         switch entry {
         case .inUse(let offset, _):
-            if let stream = try parseIndirectObject(at: offset) as? StreamObj {
+            let parsed = try parseIndirectObject(at: offset)
+            if let stream = parsed as? StreamObj {
                 result = .dict(stream.dict)
+            } else if let value = parsed as? PDFObj {
+                result = value
             } else {
-                result = try parseIndirectObject(at: offset) as! PDFObj
+                throw PDFParseError.badToken
             }
         case .compressed(let streamNum, _):
             // 对象流里的表按“对象号”索引，index 只是流内序号
@@ -127,7 +104,8 @@ extension PDFFile {
         let n = stream.dict["N"]?.asInt ?? 0
         let first = stream.dict["First"]?.asInt ?? 0
         let decoded = try decode(stream)
-        var lex = Lexer(Data(decoded), 0)
+        let data = Data(decoded)
+        var lex = Lexer(data, 0)
         var pairs: [(Int, Int)] = []
         for _ in 0..<n {
             lex.skipWS()
@@ -147,7 +125,8 @@ extension PDFFile {
         }
         var table: [Int: PDFObj] = [:]
         for (onum, off) in pairs {
-            var l2 = Lexer(Data(decoded), first + off)
+            guard first >= 0, first <= data.count, off <= data.count - first else { throw PDFParseError.badToken }
+            var l2 = Lexer(data, first + off)
             if let obj = try? l2.parseObject() {
                 table[onum] = obj
             }
@@ -159,7 +138,7 @@ extension PDFFile {
     func resolve(_ obj: PDFObj) throws -> PDFObj {
         var current = obj
         var guardCount = 0
-        while case .ref(let n) = current, guardCount < 32 {
+        while case .ref(let n, _) = current, guardCount < 32 {
             current = try object(n)
             guardCount += 1
         }
@@ -173,5 +152,18 @@ extension PDFFile {
     func stream(of num: Int) throws -> StreamObj? {
         guard let entry = xref[num], case .inUse(let offset, _) = entry else { return nil }
         return try parseIndirectObject(at: offset) as? StreamObj
+    }
+}
+
+private extension Lexer {
+    mutating func skipIndirectHeader() throws {
+        for _ in 0..<2 {
+            skipWS()
+            let start = i
+            while i < buf.count, (0x30...0x39).contains(buf[i]) { i += 1 }
+            guard i > start else { throw PDFParseError.badToken }
+        }
+        skipWS()
+        try expectAscii("obj")
     }
 }

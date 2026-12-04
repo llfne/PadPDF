@@ -4,6 +4,13 @@
 
 ---
 
+## 1.2 接手状态
+
+1.2 已在本地构建，包含按页提取、奇偶页范围和导出修复。新代码入口是
+`Sources/PageExport.swift` 和 `Sources/PDFExtract.swift`。本次变更见
+[CHANGELOG.md](CHANGELOG.md)，回归测试见 [tests/test_exports.py](tests/test_exports.py)。
+下文记录 1.1 发布时的架构和历史验证结果。
+
 ## 0. 一句话交接
 
 PadPDF 是一个 macOS 原生应用，用来调整 PDF 页面白边；核心特点是**只改页面框（CropBox / MediaBox），不重新渲染内容**，采用纯增量追加写回，因此原文件字节不变、内存占用与文件大小无关。当前版本 1.1，已开源并发布到 GitHub，代码在 `PadPDF-github/`，仓库 https://github.com/llfne/PadPDF ，Release https://github.com/llfne/PadPDF/releases/tag/v1.0.0 。项目从零开始、全部由 AI 在本机编写、构建、验证并推送。

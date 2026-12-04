@@ -8,14 +8,15 @@ struct EditorScreen: View {
 
     @State private var pageIndex = 0
     @State private var spec = CropSpec()
+    @State private var operation: PageOperation = .adjust
     @State private var scope: ExportScope = .all
     @State private var rangeText = ""
     @State private var unify = false
     @State private var unifyIndex = 0
 
     @State private var isExporting = false
-    @State private var exportedURL: URL?
-    @State private var showShare = false
+    @State private var exportedURL: ExportedFile?
+
     @State private var errorText: String?
 
     var body: some View {
@@ -49,13 +50,11 @@ struct EditorScreen: View {
                         Text("导出")
                     }
                 }
-                .disabled(isExporting)
+                .disabled(isExporting || selectedPages == nil)
             }
         }
-        .sheet(isPresented: $showShare) {
-            if let url = exportedURL {
-                ShareSheet(url: url)
-            }
+        .sheet(item: $exportedURL) { item in
+            ShareSheet(url: item.url)
         }
         .alert("导出失败", isPresented: Binding(
             get: { errorText != nil },
@@ -71,8 +70,12 @@ struct EditorScreen: View {
 
     // MARK: 预览
 
+    private var selectedPages: IndexSet? {
+        try? scope.indices(total: doc.pageCount, current: pageIndex, range: rangeText)
+    }
+
     private var preview: some View {
-        PDFPagePreview(url: doc.url, pageIndex: $pageIndex, spec: spec)
+        PDFPagePreview(url: doc.url, pageIndex: $pageIndex, spec: operation == .adjust ? spec : CropSpec())
             .background(Color(uiColor: .secondarySystemBackground))
             .overlay(alignment: .bottom) { pageBar }
     }
@@ -105,13 +108,20 @@ struct EditorScreen: View {
 
     private var panel: some View {
         VStack(alignment: .leading, spacing: 16) {
-            marginSection
-            Divider()
-            actionSection
-            Divider()
+            Picker("页面工具", selection: $operation) {
+                ForEach(PageOperation.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            if operation == .adjust {
+                marginSection
+                actionSection
+                unifySection
+                Divider()
+            } else {
+                Label("另存选中页的正文与图像。书签、表单及批注不会复制。", systemImage: "doc.on.doc")
+                    .font(.subheadline)
+            }
             scopeSection
-            Divider()
-            unifySection
             if !store.status.isEmpty {
                 Text(store.status)
                     .font(.caption)
@@ -145,6 +155,7 @@ struct EditorScreen: View {
                 get: { get() / 72 * 25.4 },
                 set: { set($0 / 25.4 * 72) }
             ), format: .number.precision(.fractionLength(1)))
+            .accessibilityLabel(title + "边距，毫米")
             .keyboardType(.numbersAndPunctuation)
             .multilineTextAlignment(.trailing)
             .textFieldStyle(.roundedBorder)
@@ -175,21 +186,24 @@ struct EditorScreen: View {
             Text("应用到")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
-            Picker("", selection: $scope) {
+            Picker("页面范围", selection: $scope) {
                 ForEach(ExportScope.allCases) { s in
                     Text(s.rawValue).tag(s)
                 }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            .pickerStyle(.menu)
 
             if scope == .range {
                 TextField("1-3,7", text: $rangeText)
                     .textFieldStyle(.roundedBorder)
                     .keyboardType(.numbersAndPunctuation)
-                Text("共 \(doc.pageCount) 页")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+            }
+            if let pages = selectedPages {
+                Text("选中 \(pages.count) / \(doc.pageCount) 页")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Label("请选择文档内有效的页码", systemImage: "exclamationmark.circle")
+                    .font(.caption).foregroundStyle(.red)
             }
         }
     }
@@ -231,30 +245,31 @@ struct EditorScreen: View {
     }
 
     private func exportNow() {
-        isExporting = true
         let total = doc.pageCount
-        var indices: [Int]
-        switch scope {
-        case .all: indices = Array(0..<total)
-        case .current: indices = [pageIndex]
-        case .range: indices = IOSDocumentStore.parseRange(rangeText, total: total)
+        let indices: IndexSet
+        do {
+            indices = try scope.indices(total: total, current: pageIndex, range: rangeText)
+        } catch {
+            errorText = error.localizedDescription
+            return
         }
-        if indices.isEmpty { indices = Array(0..<total) }
-
-        let preset = unify ? IOSDocumentStore.presets[min(unifyIndex, IOSDocumentStore.presets.count - 1)] : nil
-        let theSpec = spec
-        let theDoc = doc
+        isExporting = true
+        let preset = IOSDocumentStore.presets[unifyIndex]
+        let paper = unify ? TargetSize(width: preset.1 / 25.4 * 72, height: preset.2 / 25.4 * 72) : nil
+        let export = PageExport(operation: operation, indices: indices, margins: spec, paper: paper)
+        let source = doc.url
+        let dst = IOSDocumentStore.uniqueURL(in: source.deletingLastPathComponent(),
+                                             base: source.deletingPathExtension().lastPathComponent,
+                                             suffix: operation.suffix)
 
         Task {
             do {
-                let url = try await Task.detached(priority: .userInitiated) {
-                    try IOSDocumentStore.exportStatic(doc: theDoc, spec: theSpec,
-                                                      indices: indices,
-                                                      unify: preset != nil, preset: preset)
+                _ = try await Task.detached(priority: .userInitiated) {
+                    try export.write(from: source, to: dst)
                 }.value
-                exportedURL = url
-                showShare = true
-                store.setStatus("已生成 \(url.lastPathComponent)")
+                store.registerExport(dst)
+                exportedURL = ExportedFile(url: dst)
+                store.setStatus("已生成 \(dst.lastPathComponent)")
             } catch {
                 errorText = error.localizedDescription
             }
@@ -263,26 +278,9 @@ struct EditorScreen: View {
     }
 }
 
-extension IOSDocumentStore {
-    /// 给后台 Task 用的静态入口（实例方法被 @MainActor 隔离）
-    nonisolated static func exportStatic(doc: PDFDoc, spec: CropSpec, indices: [Int],
-                                         unify: Bool, preset: (String, Double, Double)?) throws -> URL {
-        let folder = doc.url.deletingLastPathComponent()
-        let base = doc.url.deletingPathExtension().lastPathComponent
-        let dst = uniqueURL(in: folder, base: base, suffix: "_cropped")
-        try cloneOrCopy(src: doc.url, dst: dst)
-
-        if unify, let p = preset {
-            let target = TargetSize(width: p.1 / 25.4 * 72, height: p.2 / 25.4 * 72)
-            try PDFWriter.unifySizes(src: dst, dst: dst, target: target, inPlace: true)
-        }
-        if !spec.isIdentity {
-            var perPage: [Int: CropSpec] = [:]
-            for i in indices { perPage[i] = spec }
-            try PDFWriter.applyMargins(src: dst, dst: dst, specs: perPage)
-        }
-        return dst
-    }
+private struct ExportedFile: Identifiable {
+    let url: URL
+    var id: URL { url }
 }
 
 struct ShareSheet: UIViewControllerRepresentable {

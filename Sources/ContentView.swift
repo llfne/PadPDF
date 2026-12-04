@@ -5,15 +5,17 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @EnvironmentObject var store: DocumentStore
 
+    @State private var dropTarget = false
+
     var body: some View {
         NavigationSplitView {
             SidebarView()
                 .navigationSplitViewColumnWidth(min: 220, ideal: 236, max: 320)
         } detail: {
             if let doc = store.current {
-                EditorView(doc: doc)
+                EditorView(doc: doc).id(doc.id)
             } else {
-                EmptyStateView()
+                EmptyStateView(highlighted: dropTarget)
             }
         }
         .toolbar {
@@ -28,12 +30,12 @@ struct ContentView: View {
                 .help("只导出当前文件")
 
                 Button {
-                    store.showBatchSheet = true
+                    store.presentBatch()
                 } label: {
                     Label("批量导出", systemImage: "square.stack.3d.up")
                 }
                 .disabled(store.selectedDocs.isEmpty || store.isBusy)
-                .keyboardShortcut("b")
+                .keyboardShortcut("B")
                 .help("一次处理多个文件")
             }
         }
@@ -41,9 +43,8 @@ struct ContentView: View {
             BatchSheet()
                 .environmentObject(store)
         }
-        .onDrop(of: [UTType.fileURL.identifier], isTargeted: nil) { providers in
+        .onDrop(of: [UTType.fileURL.identifier], isTargeted: $dropTarget) { providers in
             handleDrop(providers)
-            return true
         }
     }
 
@@ -61,22 +62,40 @@ struct ContentView: View {
 struct EmptyStateView: View {
     @EnvironmentObject var store: DocumentStore
 
+    let highlighted: Bool
+
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "doc.badge.plus")
-                .font(.system(size: 44, weight: .thin))
-                .foregroundStyle(.tertiary)
-            Text("把 PDF 拖进来")
-                .font(.title3)
-            Button("选择文件…") { store.presentOpenPanel() }
-                .buttonStyle(.borderedProminent)
-            Text("只改页面框，不重新渲染内容")
-                .font(.caption)
+        VStack(spacing: 18) {
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable()
+                .frame(width: 78, height: 78)
+                .accessibilityHidden(true)
+            Text("打开 PDF 文档")
+                .font(.system(size: 28, weight: .semibold, design: .rounded))
+            Text("拖入一个或多个文件，调整版面或提取页面。")
                 .foregroundStyle(.secondary)
+            Button { store.presentOpenPanel() } label: {
+                Label("选择 PDF…", systemImage: "folder")
+            }
+            .controlSize(.large)
+            .buttonStyle(.borderedProminent)
+            if store.statusIsError {
+                Label(store.status, systemImage: "exclamationmark.circle")
+                    .foregroundStyle(.red)
+            }
+        }
+        .padding(44)
+        .frame(maxWidth: 500)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20)
+                .strokeBorder(highlighted ? Color.accentColor : .secondary.opacity(0.3),
+                              style: StrokeStyle(lineWidth: highlighted ? 2 : 1, dash: [6, 5]))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.background)
+        .background(Color(nsColor: .underPageBackgroundColor))
     }
+
 }
 
 struct SidebarView: View {
@@ -98,14 +117,16 @@ struct SidebarView: View {
                 }
             } header: {
                 HStack {
-                    Text("文件")
+                    Text("文档队列")
                     Spacer()
-                    Button(allSelected ? "全不选" : "全选") {
-                        store.selectAll(!allSelected)
+                    if !store.docs.isEmpty {
+                        Button(allSelected ? "全不选" : "全选") {
+                            store.selectAll(!allSelected)
+                        }
+                        .buttonStyle(.plain)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 }
             }
         }
@@ -125,9 +146,6 @@ struct SidebarView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Button("导出选中") { store.showBatchSheet = true }
-                            .font(.caption)
-                            .disabled(store.selectedDocs.isEmpty || store.isBusy)
                     }
                 }
             }
@@ -145,16 +163,20 @@ struct DocRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Button {
-                doc.selected.toggle()
+                store.toggleSelection(doc)
             } label: {
                 Image(systemName: doc.selected ? "checkmark.square.fill" : "square")
                     .foregroundStyle(doc.selected ? Color.accentColor : .secondary)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(doc.selected ? "取消勾选 " + doc.name : "勾选 " + doc.name)
             .help(doc.selected ? "取消选择" : "选中")
 
-            Image(systemName: doc.applied ? "checkmark.circle.fill" : "doc")
-                .foregroundStyle(doc.applied ? .green : .secondary)
+            Image(systemName: doc.applied ? "checkmark.circle.fill" : "doc.richtext")
+                .font(.title3)
+                .foregroundStyle(doc.applied ? Color.green : Color.accentColor)
+                .frame(width: 30, height: 36)
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 6))
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(doc.name).lineLimit(1)
@@ -171,7 +193,7 @@ struct DocRow: View {
             }
             Spacer()
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 5)
     }
 
     private func marginSummary(_ s: CropSpec) -> String {
@@ -179,6 +201,9 @@ struct DocRow: View {
         if s.top == s.right && s.right == s.bottom && s.bottom == s.left {
             return "四边 " + mm(s.top) + "mm"
         }
-        return "上\(mm(s.top)) 右\(mm(s.right)) 下\(mm(s.bottom)) 左\(mm(s.left))"
+        return [("上", s.top), ("右", s.right), ("下", s.bottom), ("左", s.left)]
+            .filter { $0.1 != 0 }
+            .map { $0.0 + mm($0.1) + " mm" }
+            .joined(separator: " · ")
     }
 }

@@ -4,18 +4,18 @@ import PDFKit
 struct EditorView: View {
     @EnvironmentObject var store: DocumentStore
     @ObservedObject var doc: PDFDoc
-    @StateObject private var pager = Pager()
 
     var body: some View {
         HSplitView {
             VStack(spacing: 0) {
-                PDFPreview(doc: doc, spec: $doc.spec, pageIndex: $pager.pageIndex)
+                PDFPreview(doc: doc, spec: $doc.spec, pageIndex: $doc.pageIndex,
+                           adjusting: store.operation == .adjust)
                     .frame(minWidth: 420)
                 Divider()
                 pagerBar
             }
-            InspectorPanel(doc: doc, pageIndex: $pager.pageIndex)
-                .frame(width: 280)
+            InspectorPanel(doc: doc, pageIndex: $doc.pageIndex)
+                .frame(width: 296)
         }
         .onChange(of: doc.spec) { _ in
             doc.applied = false
@@ -25,52 +25,38 @@ struct EditorView: View {
     private var pagerBar: some View {
         HStack(spacing: 10) {
             Button {
-                pager.pageIndex = max(0, pager.pageIndex - 1)
+                doc.pageIndex = max(0, doc.pageIndex - 1)
             } label: {
                 Image(systemName: "chevron.up")
             }
-            .disabled(pager.pageIndex == 0)
+            .disabled(doc.pageIndex == 0)
             .buttonStyle(.borderless)
             .help("上一页")
 
-            Text("\(pager.pageIndex + 1) / \(doc.pageCount)")
+            Text("\(doc.pageIndex + 1) / \(doc.pageCount)")
                 .font(.callout.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(minWidth: 56)
 
             Button {
-                pager.pageIndex = min(doc.pageCount - 1, pager.pageIndex + 1)
+                doc.pageIndex = min(doc.pageCount - 1, doc.pageIndex + 1)
             } label: {
                 Image(systemName: "chevron.down")
             }
-            .disabled(pager.pageIndex >= doc.pageCount - 1)
+            .disabled(doc.pageIndex >= doc.pageCount - 1)
             .buttonStyle(.borderless)
             .help("下一页")
 
             Divider().frame(height: 14)
 
-            Text(sizeBefore)
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.tertiary)
-                .help("原页面尺寸")
-
-            Image(systemName: "arrow.right")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-
-            Text(sizeAfter)
-                .font(.callout.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .help("调整后的尺寸")
-
-            if !doc.spec.isIdentity {
-                let delta = deltaText
-                Text(delta)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(doc.spec.top > 0 || doc.spec.left > 0 ? .green : .orange)
-                    .help("相对原页面的变化")
+            if store.operation == .adjust {
+                Text(sizeBefore).font(.caption.monospacedDigit())
+                Image(systemName: "arrow.right").font(.caption2)
+                Text(sizeAfter).font(.callout.monospacedDigit())
+                    .help("边距预览尺寸")
+            } else {
+                Text("原稿预览").font(.caption)
             }
-
             Spacer()
         }
         .padding(.horizontal, 14)
@@ -78,7 +64,7 @@ struct EditorView: View {
         .background(.bar)
     }
 
-    private var currentIndex: Int { min(pager.pageIndex, doc.pageSizes.count - 1) }
+    private var currentIndex: Int { min(doc.pageIndex, doc.pageSizes.count - 1) }
 
     private var sizeBefore: String {
         guard currentIndex >= 0 else { return "" }
@@ -94,16 +80,6 @@ struct EditorView: View {
         return String(format: "%.1f × %.1f mm", w, h)
     }
 
-    private var deltaText: String {
-        let dw = (doc.spec.left + doc.spec.right) / 72 * 25.4
-        let dh = (doc.spec.top + doc.spec.bottom) / 72 * 25.4
-        return String(format: "(%+.0f × %+.0f)", dw, dh)
-    }
-}
-
-/// 页码用 ObservableObject 承载（CLT 下 @State 宏插件不可用）
-final class Pager: ObservableObject {
-    @Published var pageIndex: Int = 0
 }
 
 /// PDFKit 预览：连续滚动 + 叠加裁剪框
@@ -111,6 +87,8 @@ struct PDFPreview: NSViewRepresentable {
     let doc: PDFDoc
     @Binding var spec: CropSpec
     @Binding var pageIndex: Int
+
+    let adjusting: Bool
 
     func makeNSView(context: Context) -> OverlayPDFView {
         let view = OverlayPDFView()
@@ -122,30 +100,36 @@ struct PDFPreview: NSViewRepresentable {
                 if spec != newSpec { spec = newSpec }
             }
         }
-        view.onPageChange = { idx in
+        let coordinator = context.coordinator
+        view.onPageChange = { [weak view] index in
             DispatchQueue.main.async {
-                if pageIndex != idx { pageIndex = idx }
+                // PDFKit may report intermediate pages while it lays out or scrolls.
+                guard let view, view.currentPageIndex == index,
+                      coordinator.pageIndex == pageIndex, pageIndex != index else { return }
+                coordinator.pageIndex = index
+                pageIndex = index
             }
         }
-        context.coordinator.view = view
+        view.showsAdjustment = adjusting
         view.refreshOverlay(spec: spec, refit: true)
         return view
     }
 
     func updateNSView(_ view: OverlayPDFView, context: Context) {
-        if view.document?.documentURL != doc.url {
-            view.document = PDFDocument(url: doc.url)
-            view.configure()
+        let coordinator = context.coordinator
+        // EditorView has the document's identity. Only navigate on an explicit change
+        // to the binding, so an inspector refresh cannot rewind a scroll in progress.
+        if coordinator.pageIndex != pageIndex {
+            coordinator.pageIndex = pageIndex
+            if view.currentPageIndex != pageIndex { view.go(to: pageIndex) }
         }
-        view.refreshOverlay(spec: spec)
-        if view.currentPageIndex != pageIndex {
-            view.go(to: pageIndex)
-        }
+        view.showsAdjustment = adjusting
+        view.refreshOverlay(spec: adjusting ? spec : CropSpec())
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     final class Coordinator {
-        weak var view: OverlayPDFView?
+        var pageIndex: Int?
     }
 }

@@ -52,7 +52,7 @@ struct Lexer {
             bytes.append(c)
             i += 1
         }
-        return String(decoding: bytes, as: UTF8.self)
+        return String(String.UnicodeScalarView(bytes.map { UnicodeScalar($0) }))
     }
 
     mutating func readHexString() throws -> Data {
@@ -62,7 +62,10 @@ struct Lexer {
         while i < buf.count {
             let c = buf[i]
             i += 1
-            if c == 0x3E { break }
+            if c == 0x3E {
+                if let hi { out.append(hi << 4) }
+                return out
+            }
             guard let d = hexVal(c) else { continue }
             if let h = hi {
                 out.append(h << 4 | d)
@@ -71,8 +74,7 @@ struct Lexer {
                 hi = d
             }
         }
-        if i >= buf.count { throw NeedMoreData() }
-        return out
+        throw NeedMoreData()
     }
 
     mutating func readLiteralString() throws -> Data {
@@ -90,6 +92,19 @@ struct Lexer {
                 case 0x6E: out.append(0x0A)
                 case 0x72: out.append(0x0D)
                 case 0x74: out.append(0x09)
+                case 0x62: out.append(8)
+                case 0x66: out.append(12)
+                case 0x0A: break
+                case 0x0D:
+                    if i < buf.count, buf[i] == 0x0A { i += 1 }
+                case 0x30...0x37:
+                    var octal = n - 0x30
+                    for _ in 0..<2 {
+                        guard i < buf.count, (0x30...0x37).contains(buf[i]) else { break }
+                        octal = (octal << 3) | (buf[i] - 0x30)
+                        i += 1
+                    }
+                    out.append(octal)
                 default: out.append(n)
                 }
             } else if c == 0x28 {
@@ -97,13 +112,12 @@ struct Lexer {
                 out.append(c)
             } else if c == 0x29 {
                 depth -= 1
-                if depth == 0 { break }
+                if depth == 0 { return out }
                 out.append(c)
             } else {
                 out.append(c)
             }
         }
-        if i >= buf.count { throw NeedMoreData() }
-        return out
+        throw NeedMoreData()
     }
 }

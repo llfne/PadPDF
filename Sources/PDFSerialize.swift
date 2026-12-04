@@ -31,8 +31,9 @@ func pdfWrite(_ obj: PDFObj, into out: inout [UInt8]) {
         out.append(contentsOf: Array((b ? "true" : "false").utf8))
     case .int(let v):
         out.append(contentsOf: Array(String(v).utf8))
-    case .real(let v):
-        out.append(contentsOf: Array(formatReal(v).utf8))
+    case .real(let value, let literal):
+        // Preserve input precision in font matrices, transforms and page boxes.
+        out.append(contentsOf: (literal ?? formatReal(value)).utf8)
     case .str(let d):
         out.append(0x3C)
         for b in d { out.append(contentsOf: Array(String(format: "%02X", b).utf8)) }
@@ -57,14 +58,13 @@ func pdfWrite(_ obj: PDFObj, into out: inout [UInt8]) {
     case .dict(let d):
         out.append(contentsOf: Array("<<".utf8))
         for k in d.keys.sorted() {
-            out.append(contentsOf: Array("/".utf8))
-            out.append(contentsOf: Array(k.utf8))
+            pdfWrite(.name(k), into: &out)
             out.append(0x20)
             pdfWrite(d[k]!, into: &out)
             out.append(0x20)
         }
         out.append(contentsOf: Array(">>".utf8))
-    case .ref(let n):
-        out.append(contentsOf: Array("\(n) 0 R".utf8))
+    case .ref(let n, let generation):
+        out.append(contentsOf: Array("\(n) \(generation) R".utf8))
     }
 }

@@ -80,27 +80,32 @@ extension Lexer {
         }
         guard i < buf.count else { throw NeedMoreData() }
         let text = String(bytes: buf[start..<i], encoding: .ascii) ?? ""
-        guard let value = Double(text) else { throw PDFParseError.badToken }
+        guard let value = Double(text), value.isFinite else { throw PDFParseError.badToken }
         let isInteger = !text.contains(".") && !text.contains("e") && !text.contains("E")
 
         if isInteger {
+            guard let integer = Int(text) else { throw PDFParseError.badToken }
             let save = i
             skipWS()
             if i < buf.count && buf[i] >= 0x30 && buf[i] <= 0x39 {
+                let generationStart = i
                 while i < buf.count && buf[i] >= 0x30 && buf[i] <= 0x39 { i += 1 }
                 if i < buf.count {
                     let afterGen = i
                     skipWS()
                     if i < buf.count && buf[i] == 0x52 {
                         i += 1
-                        return .ref(Int(value))
+                        guard let generation = Int(String(decoding: buf[generationStart..<afterGen], as: UTF8.self)) else {
+                            throw PDFParseError.badToken
+                        }
+                        return .ref(integer, generation)
                     }
                     i = afterGen
                 }
             }
             i = save
-            return .int(Int(value))
+            return .int(integer)
         }
-        return .real(value)
+        return .real(value, literal: text)
     }
 }

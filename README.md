@@ -1,176 +1,64 @@
 # PadPDF
 
-<p align="center">
-  <img src="docs/screenshot.png" width="820" alt="PadPDF 界面">
-</p>
+PadPDF 是一款在 Mac、iPad 和 iPhone 上本地运行的 PDF 页面工具。打印讲义时，你可以只给奇数页留出装订边；整理教材时，也可以把某一章单独存成 PDF。两种操作都保留原稿中的文字、矢量图形和扫描图像，结果另存为副本。
+
+**[下载 macOS 版](https://github.com/llfne/PadPDF/releases/download/v1.2/PadPDF-1.2.dmg)** · [iPhone / iPad 未签名 IPA](https://github.com/llfne/PadPDF/releases/download/v1.2/PadPDF-1.2-unsigned.ipa) · [1.2 更新说明](https://github.com/llfne/PadPDF/releases/tag/v1.2)
 
 <p align="center">
-  <b>调整 PDF 白边，不重新渲染。</b><br>
-  原生 macOS 应用 · SwiftUI + PDFKit · 无第三方依赖 · MIT
+  <img src="docs/screenshot.png" width="920" alt="PadPDF 桌面编辑器，正在预览印刷手册第 2 页增加 10 毫米左边距后的效果">
 </p>
 
----
+## 用 PadPDF 做什么
 
-## 为什么需要它
+| 我想做的事 | 在应用中怎么做 |
+| --- | --- |
+| 给双面打印的讲义留装订边 | 选择「调整页面」，将左边距设为 `+10` mm，页面范围选「奇数页」。其余页保留原尺寸。 |
+| 裁去扫描件的白边 | 在 Mac 预览上拖动裁剪框，或输入负边距。也可以用「贴合内容」按本页或全书的内容边界计算边距。 |
+| 把几页资料单独发给别人 | 选择「提取页面 → 指定页」，输入 `2,5-8`。导出的 PDF 共 5 页，顺序与原稿一致。 |
+| 只把一页改成 A4 | 翻到目标页，开启「统一页面尺寸」，选择 A4 和「当前页」。需要额外留白时，可以同时设置边距。 |
+| 一次处理一批文件 | 在 Mac 侧栏勾选文档，打开「批量导出」。各文件可以沿用自己的边距，也可以统一采用当前文件的设置。 |
 
-调整 PDF 的页边距，通常只有两条路，都不理想：
+## 原稿与导出副本
 
-**用预览裁剪**：PDFKit 会把整份文档重写一遍。文件越大，内存占用越高，几百 MB 的扫描件就可能卡死。
+**调整页面**会复制原文件，在副本末尾追加新的页面框。页面内容流、字体和图像沿用原稿。边距以毫米计，正数增加留白，负数裁切。裁切只改变可见区域，框外内容仍在文件中，敏感信息需要使用专门的涂黑工具删除。
 
-**跑 Ghostscript / PyMuPDF**：页面被重新渲染，画质可能下降，文字也可能不再是可选中的矢量。
+**提取页面**会建立新的 PDF，将选中页的正文、嵌入字体和图像资源写入其中。这项操作使用原始页面尺寸，文档书签、交互表单和页面批注不随副本导出。两种工具均要求输入未加密的 PDF。
 
-PadPDF 走第三条路：**只改页面框**（`CropBox` / `MediaBox`），并且用纯追加的方式写回——原文件一个字节都不动，改动的页面字典和新的交叉引用表追加在文件末尾。内容流从未被重写，所以文字照常可以选中、字体不会丢失，**内存占用与文件大小无关**。
-
-## 核心特性
-
-### 边距：正负号就是方向
-
-输入毫米数，正数是往外加白边，负数是往里裁。上下左右四个方向独立设置，也可以直接在预览上拖框。
-
-### 所见即所得
-
-加了白边，画面会跟着变小，让你看见**整张新纸**，而不是一个框跑出屏幕外：
-
-- 新增的白边画成真正的白纸
-- 原页面用虚线标出来
-- 裁掉的部分压暗
-- 底栏显示 `原尺寸 → 调整后 (+变化量)`
-
-### 旋转页也对
-
-`/Rotate 90` 的扫描页，"左边"指的是你在屏幕上看到的左边，不是未旋转坐标系的左边。四种旋转角度、四条边，16 种组合全部经过渲染验证。
-
-### 绝对，不是比例
-
-同一套毫米数套到每一页。A4 页和 B5 页各加左侧 100 mm，最终宽度不同——这正是印刷和装订需要的行为。
-
-### 批量导出（相对模式）
-
-勾选多个文件，默认让它们**都继承当前文件的边距**：当前文件设成"右 +10 cm"，其余每个文件也是右 +10 cm，各自按自己的页面尺寸计算。带实时进度条，失败的文件单独报告并自动清理半成品。
-
-### 大文件不崩
-
-实测 **1.5 GB** 的 PDF：0.04 秒完成，峰值内存 **6 MB**。因为只追加，内存占用与文件体积无关。
-
-### 应对真实世界的 PDF
-
-能处理传统 xref 表、PDF 1.5+ 的 xref 流、对象流、PNG/TIFF predictor，以及已经带增量更新的文档。加密文件会被明确拒绝，而不是产出损坏的文件。
-
-## 兼容性验证
-
-拿真实文件测过，覆盖了几种难缠的结构：
-
-| 文件 | 结构 | 页数 | 结果 |
-|---|---|---|---|
-| 教材扫描件 | 对象流 + xref 流 | 337 | 通过 |
-| 培养方案 | 已有增量更新 | 22 | 通过 |
-| 习题册 | 传统 xref 表 | 12 | 通过 |
-| 登记表 | 传统 xref 表 | 7 | 通过 |
-| 实验文档 | 传统 xref 表 | 21 | 通过 |
-
-每个都验证了：页数不变、`CropBox` 始终落在 `MediaBox` 内、`pypdf` 严格模式可解析、文字逐字比对一致。
+默认文件名分别是 `原名_cropped.pdf` 和 `原名_pages.pdf`。Mac 默认存入「下载/PadPDF」，可在编辑器底部更改目录。iPhone 和 iPad 将副本存入「文件」App 中的 PadPDF 文件夹，导出后可以直接分享。
 
 ## 安装
 
-从 [Releases](../../releases) 下载 `.dmg`，打开后把 PadPDF 拖进「应用程序」。
+- **macOS 13 及以上**　打开 DMG，将 PadPDF 拖到「应用程序」。同一安装包支持 Apple 芯片和 Intel Mac。当前发行包采用 ad-hoc 签名，尚未经过 Apple 公证。
+- **iOS / iPadOS 16 及以上**　IPA 需使用自己的证书签名后安装。有 Xcode 的用户也可以打开工程直接构建。详见[移动端构建与安装说明](SourcesIOS/README.md)。
 
-> **关于安全提示**：本项目使用 ad-hoc 签名，未做 Apple 公证。首次打开时系统会提示"无法验证开发者"。右键点击应用选择「打开」，或在终端执行：
->
-> ```bash
-> xattr -d com.apple.quarantine /Applications/PadPDF.app
-> ```
->
-> 从源码自行构建不会出现这个提示。
+## 命令行
 
-## iOS / iPadOS 版
-
-同一套 PDF 引擎，外加一套 iOS 专用界面（`SourcesIOS/`），目标 **iOS 16.0**，iPhone 与 iPad 通用。
-工程文件：`PadPDFMobile.xcodeproj`。构建需要 Xcode 14.1 以上。
+Mac 应用内置同一套页面工具。以下命令使用安装到「应用程序」的版本。
 
 ```bash
-xcodebuild -project PadPDFMobile.xcodeproj -scheme PadPDF \
-  -destination 'generic/platform=iOS Simulator' build
+PADPDF="/Applications/PadPDF.app/Contents/MacOS/PadPDF"
+
+# 查看页数与页面尺寸
+"$PADPDF" --info notes.pdf
+
+# 只给奇数页增加 10 mm 左边距
+"$PADPDF" --crop notes.pdf notes-print.pdf --pages odd --left 10
+
+# 将第 2 页和第 5 至 8 页提取为一个文件
+"$PADPDF" --extract notes.pdf chapter.pdf --pages 2,5-8
 ```
 
-文件往返方式（C 方案）：App 的 Documents 出现在「文件」App 的
-「我的 iPhone / 我的 iPad → PadPDF」里，可直接拖入、原位打开；导出一律生成
-`原名_cropped.pdf` 副本，不覆盖原件。细节见 [SourcesIOS/README.md](SourcesIOS/README.md)。
+## 从源码构建
 
-也可以打未签名 IPA：
-
-```bash
-bash scripts/build-ipa.sh    # 产物 dist/PadPDF-1.1-unsigned.ipa
-```
-
-> iOS 强制要求应用签名，**未签名 IPA 不能直接安装**，必须用 Sideloadly / AltStore
-> 等工具注入自己的证书。本项目没有上架 App Store，也没有付费开发者账号。
-
-## 从源码构建（macOS）
-
-只需要 macOS 13+ 和命令行工具（`xcode-select --install`），**不需要 Xcode**。
+macOS 版使用 SwiftUI、PDFKit 和系统命令行工具。安装 Xcode Command Line Tools 后即可构建。移动版需要完整 Xcode。
 
 ```bash
 git clone https://github.com/llfne/PadPDF.git
 cd PadPDF
-bash scripts/build.sh
+bash scripts/build.sh       # 生成 macOS 应用和 DMG
+bash scripts/build-ipa.sh   # 生成未签名 IPA
 ```
 
-产物：`build/PadPDF.app` 和 `dist/PadPDF-1.1.dmg`。
+导出回归测试使用 Python 和 pypdf，覆盖指定页和奇偶页、嵌入中文字体、扫描图像、增量更新，以及导出失败时的文件保护。运行方法见[贡献指南](CONTRIBUTING.md)。
 
-## 命令行
-
-同一个二进制文件也提供命令行模式，方便写脚本：
-
-```bash
-# 查看页数和页面框
-PadPDF --info input.pdf
-
-# 每页左边加 10 cm
-PadPDF --crop input.pdf output.pdf --left 100
-
-# 四边各裁 5 mm
-PadPDF --crop input.pdf output.pdf --top 5 --right 5 --bottom 5 --left 5
-```
-
-## 实现思路
-
-```
-Sources/
-  PDFObjects.swift        对象模型
-  PDFLexer.swift          词法分析
-  PDFParser.swift         递归下降的对象解析
-  PDFSerialize.swift      对象序列化
-  PDFFile.swift           xref 链、传统表、xref 流、/Prev
-  PDFObjectsRead.swift    间接对象、对象流、流解码
-  PDFPages.swift          页面树遍历、继承的 MediaBox / CropBox
-  PDFPageRotation.swift   继承的 /Rotate
-  PDFPredictor.swift      PNG / TIFF predictor
-  PDFResolve.swift        间接对象解引用
-  PageRotation.swift      视觉方向 ←→ 未旋转方向 映射
-  PDFWriter*.swift        增量追加写入器
-  CropSpec.swift          边距模型
-  PDFWriteError.swift     错误类型
-  PadPDFApp.swift         SwiftUI 入口 + CLI
-  AppDelegate.swift       Finder / Dock 打开事件
-  CLI.swift               命令行模式
-  ContentView.swift       侧栏 / 空状态
-  EditorView.swift        预览 + 翻页
-  PDFPreview.swift        PDFKit 视图 + 可拖动叠层
-  InspectorPanel.swift    边距、范围、统一尺寸
-  DocumentStore.swift     文件队列、导出
-```
-
-写入器以只读方式 `mmap` 打开源文件，解析页面树，然后为每个改动过的页面写一个新对象，只包含 `MediaBox` 和 `CropBox`。接着追加一段 `xref` 和一个 `/Prev` 指向旧交叉引用偏移的 trailer。阅读器沿链查找，新值生效。
-
-未改动的对象必须沿用原 xref 里的偏移——这一点如果写错，页面树会被破坏（开发过程中踩过这个坑，已修复并加了回归测试）。
-
-## 已知限制
-
-- 扩大 `MediaBox` 只是加空白区域，不会移动已有内容
-- 裁剪只是把框外的内容藏起来，并没有删除——任何人都可以把框改回去
-- 加密的 PDF 会被拒绝（不支持解密）
-- 未做 Apple 公证
-
-## 许可证
-
-[MIT](LICENSE)
+[更新记录](CHANGELOG.md) · [MIT 许可证](LICENSE)

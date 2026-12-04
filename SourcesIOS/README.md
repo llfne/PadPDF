@@ -1,6 +1,6 @@
 # PadPDF iOS / iPadOS
 
-同一套 PDF 引擎（`Sources/` 里 19 个只依赖 Foundation / PDFKit 的文件）加上 SwiftUI 界面，
+同一套 PDF 引擎（`Sources/` 里只依赖 Foundation / PDFKit 的文件）加上 SwiftUI 界面，
 目标 iOS 16.0，同时支持 iPhone 与 iPad。
 
 ## 目录
@@ -18,6 +18,7 @@ PadPDFMobile.xcodeproj
 - PDFPageRotation / PDFPredictor
 - PageRotation / CropSpec / PDFWriteError
 - PDFWriter / PDFWriterTail / PDFWriterMargins / PDFWriterUnify
+- PageExport / PDFExtract / PDFDoc / PDFPageInk
 
 macOS 专属的 AppKit 代码（PDFPreview、InspectorPanel、ContentView、DocumentStore、
 AppDelegate、BatchSheet、EditorView、CLI、PadPDFApp）不参与 iOS 编译。
@@ -38,7 +39,7 @@ xcodebuild -project PadPDFMobile.xcodeproj -scheme PadPDF \
 
 ## 未签名 IPA
 
-`scripts/build-ipa.sh` 打出**未签名**的 `dist/PadPDF-1.1-unsigned.ipa`：
+`scripts/build-ipa.sh` 打出**未签名**的 `dist/PadPDF-1.2-unsigned.ipa`：
 
 ```bash
 bash scripts/build-ipa.sh

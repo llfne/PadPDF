@@ -1,21 +1,16 @@
 import Foundation
 
 extension PDFWriter {
-    /// 统一页面尺寸。inPlace = true 时直接往 dst 追加（dst 已经有内容）。
+    /// 仅在导出副本上修改选中页面的尺寸。
     @discardableResult
-    static func unifySizes(src: URL, dst: URL, target: TargetSize,
-                           inPlace: Bool = false) throws -> Int {
-        let readURL = inPlace ? dst : src
-        let data = try Data(contentsOf: readURL, options: .mappedIfSafe)
+    static func unifySizes(at dst: URL, target: TargetSize, indices: IndexSet) throws -> Int {
+        let data = try Data(contentsOf: dst, options: .mappedIfSafe)
         let pdf = try PDFFile(data: data)
         if pdf.isEncrypted() { throw PDFWriteError.encrypted }
         let pageNumbers = try pdf.pageNumbers()
 
-        if !inPlace {
-            if FileManager.default.fileExists(atPath: dst.path) {
-                try FileManager.default.removeItem(at: dst)
-            }
-            try cloneOrCopy(src: src, dst: dst)
+        guard let last = indices.last, last < pageNumbers.count else {
+            throw PDFParseError.unsupported("选定的页码已超出文档范围")
         }
 
         let handle = try FileHandle(forWritingTo: dst)
@@ -29,7 +24,8 @@ extension PDFWriter {
         var offsets: [Int: Int] = [:]
         var nextFree = (pdf.xref.keys.max() ?? 0) + 1000
 
-        for num in pageNumbers {
+        for index in indices {
+            let num = pageNumbers[index]
             var dict = try pdf.dictionary(num)
             let media = try pdf.inheritedBox(num, key: "MediaBox") ?? [0, 0, 612, 792]
             let crop = try pdf.inheritedBox(num, key: "CropBox") ?? media
@@ -60,7 +56,7 @@ extension PDFWriter {
             dict["CropBox"] = .arr(newBox.map { .real($0) })
 
             var payload: [UInt8] = []
-            payload.append(contentsOf: Array("\(num) 0 obj\n".utf8))
+            payload.append(contentsOf: Array("\(num) \(generation(of: num, in: pdf)) obj\n".utf8))
             payload.append(contentsOf: pdfSerialize(.dict(dict)))
             payload.append(contentsOf: Array("\nendobj\n".utf8))
             offsets[num] = Int(offset)

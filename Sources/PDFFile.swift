@@ -41,7 +41,7 @@ final class PDFFile {
         let window = 4096
         let from = max(0, n - window)
         var idx: Int? = nil
-        var k = n - 6
+        var k = n - 9
         while k >= from {
             if bytes[k] == 0x73, bytes[k + 1] == 0x74, bytes[k + 2] == 0x61,
                bytes[k + 3] == 0x72, bytes[k + 4] == 0x74,
@@ -122,7 +122,7 @@ final class PDFFile {
 
     func parseClassicXRef(_ lex: inout Lexer) throws -> [String: PDFObj] {
         var trailer: [String: PDFObj] = [:]
-        var pending: [(Int, Int, Character)] = []
+        var pending: [(Int, Int, Int, Character)] = []
         while true {
             lex.skipWS()
             guard lex.i < bytes.count else { break }
@@ -166,12 +166,12 @@ final class PDFFile {
                     p += 1
                 }
                 lex.i = p
-                pending.append((start + j, off, kind))
+                pending.append((start + j, off, gen, kind))
             }
         }
-        for (num, off, kind) in pending where xref[num] == nil {
+        for (num, off, gen, kind) in pending where xref[num] == nil {
             if kind == "n" {
-                xref[num] = .inUse(offset: off, gen: 0)
+                xref[num] = .inUse(offset: off, gen: gen)
             } else {
                 xref[num] = .free
             }
@@ -331,7 +331,7 @@ final class PDFFile {
         var out: [UInt8] = []
         var tuple: [Int] = []
         var idx = 0
-        var data = input
+        let data = input
         if data.count >= 2, data[0] == 0x3C, data[1] == 0x7E { idx = 2 }
         while idx < data.count {
             let c = data[idx]

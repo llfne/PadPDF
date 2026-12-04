@@ -15,11 +15,9 @@ rework a pull request.
 bash scripts/build.sh
 ```
 
-The build needs only macOS 13+ and the Command Line Tools. There is no Xcode
-project and no package manager — just `swiftc` over `Sources/*.swift`.
-
-If you use Xcode, you can open `Sources` as a folder but there is no `.xcodeproj`
-to keep in sync; the shell script is the source of truth.
+The macOS build requires macOS 13+ and the Command Line Tools. The script compiles
+the Swift files in `Sources/`. The iOS and iPadOS target uses
+`PadPDFMobile.xcodeproj`. Add shared engine files to that target as well.
 
 ## Code layout
 
@@ -36,7 +34,14 @@ directly.
 
 ## Testing
 
-There is no test suite yet; the CLI makes manual checks quick:
+After building the macOS app, run the export regression suite with Python 3 and
+pypdf installed in your test environment.
+
+```bash
+python3 tests/test_exports.py
+```
+
+To check a particular document locally, use the CLI.
 
 ```bash
 BIN=build/PadPDF.app/Contents/MacOS/PadPDF
